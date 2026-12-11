@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -18,67 +18,78 @@ public class PlayerInputs : MonoBehaviour
     public static event Action OnRemoveItem;
     public static event Action OnSortInventory;
 
+    private Action<InputAction.CallbackContext>[] slotHandlers;
+    private InputAction[] slotActions;
+
     private void Awake()
     {
         inputs = new();
+        var p = inputs.Player;
+        slotActions = new[] { p.Slot1, p.Slot2, p.Slot3, p.Slot4, p.Slot5, p.Slot6 };
+        slotHandlers = new Action<InputAction.CallbackContext>[slotActions.Length];
+        for (int i = 0; i < slotHandlers.Length; i++)
+        {
+            int slot = i;
+            slotHandlers[i] = _ => OnSlotSelect?.Invoke(slot);
+        }
     }
 
     private void OnEnable()
     {
+        for (int i = 0; i < slotActions.Length; i++)
+            slotActions[i].performed += slotHandlers[i];
+
+        var p = inputs.Player;
+        p.RemoveItem.performed += HandleRemoveItem;
+        p.SlotScroll.performed += HandleSlotScroll;
+        p.Move.performed += HandleMove;
+        p.Move.canceled += HandleMove;
+        p.Jump.performed += HandleJump;
+        p.Interact.performed += HandleInteract;
+        p.Sprint.started += HandleSprintStarted;
+        p.Sprint.canceled += HandleSprintCanceled;
+        p.Inventory.performed += HandleInventory;
+        p.Flashlight.performed += HandleFlashlight;
+        p.Photo.performed += HandlePhoto;
+        p.SortInventory.performed += HandleSortInventory;
+
         inputs.Enable();
-
-        inputs.Player.RemoveItem.performed += HandleRemoveItem;
-        inputs.Player.SlotScroll.performed += HandleSlotScroll;
-
-        inputs.Player.Slot1.performed += ctx => OnSlotSelect?.Invoke(0);
-        inputs.Player.Slot2.performed += ctx => OnSlotSelect?.Invoke(1);
-        inputs.Player.Slot3.performed += ctx => OnSlotSelect?.Invoke(2);
-        inputs.Player.Slot4.performed += ctx => OnSlotSelect?.Invoke(3);
-        inputs.Player.Slot5.performed += ctx => OnSlotSelect?.Invoke(4);
-        inputs.Player.Slot6.performed += ctx => OnSlotSelect?.Invoke(5);
-
-        inputs.Player.Move.performed += HandleMove;
-        inputs.Player.Move.canceled += HandleMoveCanceled;
-        inputs.Player.Jump.performed += ctx => OnJump?.Invoke();
-        inputs.Player.Interact.performed += ctx => OnInteract?.Invoke();
-        inputs.Player.Sprint.started += HandleSprintStarted;
-        inputs.Player.Sprint.canceled += HandleSprintCanceled;
-        inputs.Player.Inventory.performed += ctx => OnInventory?.Invoke();
-        inputs.Player.Flashlight.performed += ctx => OnFlashlight?.Invoke();
-        inputs.Player.Photo.performed += ctx => OnTakePhoto?.Invoke();
-        inputs.Player.SortInventory.performed += ctx => OnSortInventory?.Invoke();
     }
 
     private void OnDisable()
     {
-        inputs.Player.RemoveItem.performed -= HandleRemoveItem;
-        inputs.Player.SlotScroll.performed -= HandleSlotScroll;
-
-        inputs.Player.Slot1.performed -= ctx => OnSlotSelect?.Invoke(0);
-        inputs.Player.Slot2.performed -= ctx => OnSlotSelect?.Invoke(1);
-        inputs.Player.Slot3.performed -= ctx => OnSlotSelect?.Invoke(2);
-        inputs.Player.Slot4.performed -= ctx => OnSlotSelect?.Invoke(3);
-        inputs.Player.Slot5.performed -= ctx => OnSlotSelect?.Invoke(4);
-        inputs.Player.Slot6.performed -= ctx => OnSlotSelect?.Invoke(5);
-
-        inputs.Player.Move.performed -= HandleMove;
-        inputs.Player.Move.canceled -= HandleMoveCanceled;
-        inputs.Player.Jump.performed -= ctx => OnJump?.Invoke();
-        inputs.Player.Interact.performed -= ctx => OnInteract?.Invoke();
-        inputs.Player.Sprint.started -= HandleSprintStarted;
-        inputs.Player.Sprint.canceled -= HandleSprintCanceled;
-        inputs.Player.Inventory.performed -= ctx => OnInventory?.Invoke();
-        inputs.Player.Flashlight.performed -= ctx => OnFlashlight?.Invoke();
-        inputs.Player.Photo.performed -= ctx => OnTakePhoto?.Invoke();
-        inputs.Player.SortInventory.performed -= ctx => OnSortInventory?.Invoke();
-
+        // Primero se desactiva: asi Move y Sprint envian canceled y el player no se queda caminando
         inputs.Disable();
+
+        for (int i = 0; i < slotActions.Length; i++)
+            slotActions[i].performed -= slotHandlers[i];
+
+        var p = inputs.Player;
+        p.RemoveItem.performed -= HandleRemoveItem;
+        p.SlotScroll.performed -= HandleSlotScroll;
+        p.Move.performed -= HandleMove;
+        p.Move.canceled -= HandleMove;
+        p.Jump.performed -= HandleJump;
+        p.Interact.performed -= HandleInteract;
+        p.Sprint.started -= HandleSprintStarted;
+        p.Sprint.canceled -= HandleSprintCanceled;
+        p.Inventory.performed -= HandleInventory;
+        p.Flashlight.performed -= HandleFlashlight;
+        p.Photo.performed -= HandlePhoto;
+        p.SortInventory.performed -= HandleSortInventory;
     }
 
-    private void HandleRemoveItem(InputAction.CallbackContext ctx) => OnRemoveItem?.Invoke();
-    private void HandleSlotScroll(InputAction.CallbackContext ctx) => OnSlotScroll?.Invoke(ctx.ReadValue<Vector2>().y);
+    private void OnDestroy() => inputs.Dispose();
+
     private void HandleMove(InputAction.CallbackContext ctx) => OnMoveInputChange?.Invoke(ctx.ReadValue<Vector2>());
-    private void HandleMoveCanceled(InputAction.CallbackContext ctx) => OnMoveInputChange?.Invoke(Vector2.zero);
+    private void HandleJump(InputAction.CallbackContext ctx) => OnJump?.Invoke();
+    private void HandleInteract(InputAction.CallbackContext ctx) => OnInteract?.Invoke();
     private void HandleSprintStarted(InputAction.CallbackContext ctx) => OnSprint?.Invoke(true);
     private void HandleSprintCanceled(InputAction.CallbackContext ctx) => OnSprint?.Invoke(false);
+    private void HandleInventory(InputAction.CallbackContext ctx) => OnInventory?.Invoke();
+    private void HandleFlashlight(InputAction.CallbackContext ctx) => OnFlashlight?.Invoke();
+    private void HandlePhoto(InputAction.CallbackContext ctx) => OnTakePhoto?.Invoke();
+    private void HandleRemoveItem(InputAction.CallbackContext ctx) => OnRemoveItem?.Invoke();
+    private void HandleSlotScroll(InputAction.CallbackContext ctx) => OnSlotScroll?.Invoke(ctx.ReadValue<Vector2>().y);
+    private void HandleSortInventory(InputAction.CallbackContext ctx) => OnSortInventory?.Invoke();
 }

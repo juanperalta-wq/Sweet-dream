@@ -1,8 +1,8 @@
-using UnityEngine;
+﻿using UnityEngine;
 using Unity.Cinemachine;
 using Sirenix.OdinInspector;
 
-public class FirstPersonController : MonoBehaviour , IInteractable
+public class FirstPersonController : MonoBehaviour
 {
     [TabGroup("Referencias"), Required]
     [SerializeField] private CharacterController controller;
@@ -101,7 +101,8 @@ public class FirstPersonController : MonoBehaviour , IInteractable
         cameraForwardDir.y = 0;
         cameraForwardDir.Normalize();
 
-        transform.rotation = Quaternion.LookRotation(cameraForwardDir);
+        if (cameraForwardDir != Vector3.zero)
+            transform.rotation = Quaternion.LookRotation(cameraForwardDir);
 
         Vector3 moveDir = (cameraForwardDir * moveInput.y + transform.right * moveInput.x) * moveSpeed;
 

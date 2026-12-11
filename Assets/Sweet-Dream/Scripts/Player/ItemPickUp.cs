@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ItemPickUp : MonoBehaviour, IInteractable
 {
@@ -14,12 +14,16 @@ public class ItemPickUp : MonoBehaviour, IInteractable
     private void Awake()
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
+        if (coll == null) coll = GetComponent<Collider>();
         originalScale = transform.localScale;
         objectDescription = GetComponent<ObjectDescription>();
     }
 
     public void Interact()
     {
+        // Evita agregar otra vez el item que ya tienes en la mano
+        if (isEquipped || itemData == null) return;
+
         if (itemData.Type == ItemType.Equipment || itemData.Type == ItemType.EasterEgg)
             InventoryManager.Instance.AddItem(this);
     }

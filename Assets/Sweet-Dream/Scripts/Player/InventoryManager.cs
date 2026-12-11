@@ -138,6 +138,8 @@ public class InventoryManager : MonoBehaviour
     {
         if (InventoryData.Count <= 1) return;
 
+        IInteractable selected = currentNode?.Value;
+
         // 1. Extraer todos los items a una lista temporal, recorriendo la lista enlazada
         List<IInteractable> items = new List<IInteractable>();
         Node<IInteractable> node = InventoryData.head;
@@ -172,8 +174,9 @@ public class InventoryManager : MonoBehaviour
         }
 
         // 5. Reapuntar el nodo seleccionado y avisar a la UI
-        currentNode = InventoryData.head;
-        selectedSlot = 0;
+        // Mantener seleccionado el mismo item despues de ordenar
+        selectedSlot = Mathf.Max(0, items.IndexOf(selected));
+        currentNode = GetNodeAtIndex(selectedSlot);
 
         OnInventoryChange?.Invoke(InventoryData);
         OnItemSelect?.Invoke(selectedSlot);

@@ -1,4 +1,4 @@
-using MoreMountains.Feedbacks;
+﻿using MoreMountains.Feedbacks;
 using MoreMountains.Tools;
 using Sirenix.OdinInspector;
 using System.Collections;
@@ -49,7 +49,9 @@ public class PlayerStats : MonoBehaviour, IDamageable
     private DepthOfField depthOfField;
 
     private int currentHits;
-    private float lastDamageTime;
+    private float lastDamageTime = float.NegativeInfinity;
+    private bool isDead;
+    private int drainPauses;
     #endregion
     private void Awake()
     {
@@ -69,6 +71,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
             postProcessVolume.profile.TryGet(out depthOfField);
         }
 
+        ApplySanityEffects();
         drainCoroutine = StartCoroutine(SanityDrainRoutine());
     }
     // Aseguramos que la instancia se limpie al destruirse el objeto
@@ -79,11 +82,6 @@ public class PlayerStats : MonoBehaviour, IDamageable
         if (Instance == this)
             Instance = null;
     }
-    private void FixedUpdate()
-    {
-        ApplySanityEffects();
-    }
-
     private void ApplySanityEffects()
     {
         // Efectos generales desde 100 hasta 0
@@ -114,7 +112,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
 
     public void TakeDamage()
     {
-        if (Time.time - lastDamageTime < invincibilityTime) return;
+        if (isDead || Time.time - lastDamageTime < invincibilityTime) return;
         lastDamageTime = Time.time;
 
         currentHits++;
@@ -125,7 +123,18 @@ public class PlayerStats : MonoBehaviour, IDamageable
     }
     private void GameOver()
     {
-        gameOverFeedback?.PlayFeedbacks();
+        isDead = true;
+        StartCoroutine(GameOverRoutine());
+    }
+
+    // Espera a que termine el feedback antes de cambiar de escena
+    private IEnumerator GameOverRoutine()
+    {
+        if (gameOverFeedback != null)
+        {
+            gameOverFeedback.PlayFeedbacks();
+            yield return new WaitForSecondsRealtime(gameOverFeedback.TotalDuration);
+        }
         SceneManager.LoadScene("UI_Derrota");
     }
 
@@ -134,7 +143,8 @@ public class PlayerStats : MonoBehaviour, IDamageable
         while (true)
         {
             yield return new WaitForSeconds(1f);
-            Sanity -= drainAmount;
+            if (drainPauses == 0)
+                Sanity -= drainAmount;
         }
     }
 
@@ -146,6 +156,8 @@ public class PlayerStats : MonoBehaviour, IDamageable
             float previous = sanity;
             sanity = Mathf.Clamp(value, 0, 100);
             TargetProgressBar?.UpdateBar(sanity, 0f, 100f);
+            // Solo al cambiar la cordura, para que los shakers de Feel no se pisen cada frame
+            ApplySanityEffects();
 
             if (previous > 50f && sanity <= 50f)
                 sanityScareAt50?.PlayFeedbacks();
@@ -157,6 +169,10 @@ public class PlayerStats : MonoBehaviour, IDamageable
 
     // NUEVO: expone drainAmount para que buffs como SanityDrainPauseBuff puedan
     // pausarlo temporalmente y restaurarlo después, sin tocar el resto del script.
+    // Pausar sin modificar drainAmount, para no pisar cambios de otros sistemas
+    public void PauseDrain() => drainPauses++;
+    public void ResumeDrain() => drainPauses = Mathf.Max(0, drainPauses - 1);
+
     public float DrainAmount
     {
         get => drainAmount;

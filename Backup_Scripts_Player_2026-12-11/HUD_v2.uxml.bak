@@ -1,0 +1,48 @@
+<ui:UXML xmlns:ui='UnityEngine.UIElements'>
+    <Style src='HUD.uss' />
+    <ui:VisualElement name='hud' class='hud' picking-mode='Ignore'>
+        <ui:VisualElement class='frame' picking-mode='Ignore' />
+        <ui:VisualElement class='top' picking-mode='Ignore'>
+            <ui:VisualElement name='sanity' class='bar bar--sanity'>
+                <ui:VisualElement class='bar-icon bar-icon--brain' />
+                <ui:VisualElement class='bar-body'>
+                    <ui:Label text='CORDURA' class='bar-title' />
+                    <ui:VisualElement class='bar-track'>
+                        <ui:VisualElement class='bar-inner'>
+                            <ui:VisualElement class='bar-trail' />
+                            <ui:VisualElement class='bar-fill' />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name='battery' class='bar bar--battery'>
+                <ui:VisualElement class='bar-icon bar-icon--flashlight' />
+                <ui:VisualElement class='bar-body'>
+                    <ui:Label text='BATERÍA' class='bar-title' />
+                    <ui:VisualElement class='bar-track'>
+                        <ui:VisualElement class='bar-inner'>
+                            <ui:VisualElement class='bar-trail' />
+                            <ui:VisualElement class='bar-fill' />
+                            <ui:VisualElement class='bar-cut' style='left: 16.67%;' />
+                            <ui:VisualElement class='bar-cut' style='left: 33.33%;' />
+                            <ui:VisualElement class='bar-cut' style='left: 50%;' />
+                            <ui:VisualElement class='bar-cut' style='left: 66.67%;' />
+                            <ui:VisualElement class='bar-cut' style='left: 83.33%;' />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class='bottom' picking-mode='Ignore'>
+            <ui:Label name='item-name' class='item-name' />
+            <ui:VisualElement class='hotbar'>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='1' class='slot-key' /></ui:VisualElement>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='2' class='slot-key' /></ui:VisualElement>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='3' class='slot-key' /></ui:VisualElement>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='4' class='slot-key' /></ui:VisualElement>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='5' class='slot-key' /></ui:VisualElement>
+                <ui:VisualElement class='slot'><ui:VisualElement class='slot-icon' /><ui:Label text='6' class='slot-key' /></ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

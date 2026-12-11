@@ -1,4 +1,4 @@
-using Sirenix.OdinInspector;
+﻿using Sirenix.OdinInspector;
 using UnityEngine;
 
 public class PlayerAnimator : MonoBehaviour
@@ -53,7 +53,7 @@ public class PlayerAnimator : MonoBehaviour
     #region SetAnimation
     private void SetAnimation(string state, int hash)
     {
-        if (currentAnim == state) return;
+        if (anim == null || currentAnim == state) return;
         currentAnim = state;
 
         anim.ResetTrigger(IdleHash);
