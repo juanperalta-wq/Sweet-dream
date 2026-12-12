@@ -33,6 +33,7 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         isEquipped = true;
         rb.isKinematic = true;
         coll.isTrigger = true;
+        coll.enabled = false;
         transform.SetParent(equipPoint);
         transform.localPosition = equipPosition;
         transform.localRotation = Quaternion.Euler(equipRotation);
@@ -56,6 +57,7 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         isEquipped = false;
         rb.isKinematic = false;
         coll.isTrigger = false;
+        coll.enabled = true;
         transform.SetParent(null);
         transform.position = dropPosition;
         transform.localScale = originalScale;

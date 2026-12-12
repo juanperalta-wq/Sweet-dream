@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -21,7 +21,7 @@ public class HUDController : MonoBehaviour
     private readonly List<VisualElement> icons = new();
     private Label itemName;
     private FlashlightSystem flashlight;
-    private float nextSearch;
+    private VisualElement flash;
     private CircularDoubleLinkedList<IInteractable> inventory;
     private int selected = -1;
 
@@ -31,6 +31,7 @@ public class HUDController : MonoBehaviour
         sanityBar = CreateBar(root.Q("sanity"));
         batteryBar = CreateBar(root.Q("battery"));
         itemName = root.Q<Label>("item-name");
+        flash = root.Q("flash");
 
         slots.Clear();
         icons.Clear();
@@ -42,6 +43,7 @@ public class HUDController : MonoBehaviour
 
         InventoryManager.OnInventoryChange += HandleInventory;
         InventoryManager.OnItemSelect += HandleSelect;
+        CameraSystem.OnPhotoTaken += HandlePhoto;
         RefreshSlots();
     }
 
@@ -49,19 +51,13 @@ public class HUDController : MonoBehaviour
     {
         InventoryManager.OnInventoryChange -= HandleInventory;
         InventoryManager.OnItemSelect -= HandleSelect;
+        CameraSystem.OnPhotoTaken -= HandlePhoto;
     }
 
     private void Update()
     {
         if (PlayerStats.Instance != null)
             UpdateBar(sanityBar, PlayerStats.Instance.Sanity / 100f);
-
-        // La linterna puede estar inactiva (sin equipar), por eso se incluyen inactivos
-        if (flashlight == null && Time.unscaledTime >= nextSearch)
-        {
-            nextSearch = Time.unscaledTime + 0.5f;
-            flashlight = FindFirstObjectByType<FlashlightSystem>(FindObjectsInactive.Include);
-        }
 
         batteryBar.root.EnableInClassList("bar--off", flashlight == null);
         if (flashlight != null)
@@ -103,7 +99,28 @@ public class HUDController : MonoBehaviour
     {
         inventory = data;
         if (inventory.Count == 0) selected = -1;
+        flashlight = FindFlashlight(inventory);
         RefreshSlots();
+    }
+
+    // La bateria solo aparece activa si la linterna esta en el inventario
+    private static FlashlightSystem FindFlashlight(CircularDoubleLinkedList<IInteractable> data)
+    {
+        var node = data.head;
+        for (int i = 0; i < data.Count && node != null; i++)
+        {
+            if (node.Value is ItemPickUp item && item.TryGetComponent(out FlashlightSystem light))
+                return light;
+            node = node.Next;
+        }
+        return null;
+    }
+
+    private void HandlePhoto()
+    {
+        if (flash == null) return;
+        flash.AddToClassList("flash--on");
+        flash.schedule.Execute(() => flash.RemoveFromClassList("flash--on")).ExecuteLater(70);
     }
 
     private void HandleSelect(int index)

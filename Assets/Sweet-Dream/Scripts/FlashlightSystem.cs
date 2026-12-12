@@ -1,4 +1,4 @@
-using MoreMountains.Feedbacks;
+﻿using MoreMountains.Feedbacks;
 using MoreMountains.Tools;
 using Sirenix.OdinInspector;
 using System.Collections;
@@ -18,6 +18,9 @@ public class FlashlightSystem : MonoBehaviour
     [Range(1, 20)]
     [SerializeField] private float flashlightDistance = 12f;
 
+    [TabGroup("Light")]
+    [SerializeField] private float detectRadius = 0.35f;
+
     [TabGroup("Sound")]
     [Required]
     [SerializeField] private MMF_Player toggleFeedback;
@@ -26,31 +29,53 @@ public class FlashlightSystem : MonoBehaviour
 
     [SerializeField] private LayerMask enemyLayer;
 
+    // Paredes que bloquean la luz. Si se deja vacio usa las capas Walls y Door
+    [SerializeField] private LayerMask obstacleLayer;
+
     private float battery = 100f;
     private float drainBattery = 1f;
+    private float baseIntensity = 10f;
     private bool isOn;
+    private ItemPickUp pickUp;
     private Coroutine batteryCoroutine;
     private Coroutine flickerCoroutine;
+
+    private void Awake()
+    {
+        pickUp = GetComponent<ItemPickUp>();
+        if (flashlight != null) baseIntensity = flashlight.intensity;
+        if (obstacleLayer.value == 0) obstacleLayer = LayerMask.GetMask("Walls", "Door");
+    }
 
     public void OnEnable()
     {
         PlayerInputs.OnFlashlight += ToggleFlashlight;
 
-        // Si la linterna ya estaba encendida al equiparla, reanudar el drenaje
-        if (isOn && batteryCoroutine == null)
+        if (!isOn) return;
+
+        // Una linterna encendida que se suelta no sigue gastando bateria en el suelo
+        if (pickUp != null && !pickUp.IsEquipped)
+        {
+            SetOn(false);
+            return;
+        }
+
+        // Al volver a equiparla se reanudan drenaje y parpadeo
+        if (batteryCoroutine == null)
             batteryCoroutine = StartCoroutine(BatteryDrainRoutine());
+        UpdateFlickerRoutine();
     }
 
     private void OnDisable()
     {
         PlayerInputs.OnFlashlight -= ToggleFlashlight;
 
-        // Al desequipar, detener el drenaje
-        if (batteryCoroutine != null)
-        {
-            StopCoroutine(batteryCoroutine);
-            batteryCoroutine = null;
-        }
+        // Unity detiene las corrutinas al desactivar, pero las referencias hay que limpiarlas
+        batteryCoroutine = null;
+        flickerCoroutine = null;
+
+        if (flashlight != null)
+            flashlight.intensity = baseIntensity;
     }
 
     private void Update()
@@ -61,25 +86,29 @@ public class FlashlightSystem : MonoBehaviour
 
     private void ToggleFlashlight()
     {
+        // Solo responde si esta en la mano, no tirada en el suelo
+        if (pickUp != null && !pickUp.IsEquipped) return;
         if (battery <= 0 && !isOn) return;
 
-        isOn = !isOn;
-        flashlight.enabled = isOn;
-
-        if (isOn)
-        {
-            batteryCoroutine = StartCoroutine(BatteryDrainRoutine());
-        }
-        else
-        {
-            if (batteryCoroutine != null)
-            {
-                StopCoroutine(batteryCoroutine);
-                batteryCoroutine = null;
-            }
-        }
-
+        SetOn(!isOn);
         toggleFeedback?.PlayFeedbacks();   // se dispara para ambos casos
+    }
+
+    private void SetOn(bool on)
+    {
+        isOn = on;
+        flashlight.enabled = on;
+
+        if (on)
+        {
+            if (batteryCoroutine == null)
+                batteryCoroutine = StartCoroutine(BatteryDrainRoutine());
+        }
+        else if (batteryCoroutine != null)
+        {
+            StopCoroutine(batteryCoroutine);
+            batteryCoroutine = null;
+        }
 
         UpdateFlickerRoutine();
     }
@@ -101,57 +130,59 @@ public class FlashlightSystem : MonoBehaviour
                 flickerCoroutine = null;
             }
 
-            if (isOn)
-                flashlight.intensity = 10f;
+            flashlight.intensity = baseIntensity;
         }
     }
+
     public void Recharge(float amount)
     {
         Battery += amount;
     }
+
     private IEnumerator BatteryDrainRoutine()
     {
+        var wait = new WaitForSeconds(1f);
         while (isOn)
         {
-            yield return new WaitForSeconds(1f);
+            yield return wait;
             Battery -= drainBattery;
         }
     }
 
+    // Solo existe mientras la linterna esta encendida con poca bateria
     private IEnumerator FlickerCoroutine()
     {
         var shortWait = new WaitForSeconds(0.05f);
 
-        while (true)
+        while (isOn)
         {
             if (Random.value < 0.3f)
             {
-                // apagón breve
+                // apagon breve
                 flashlight.intensity = 0f;
                 yield return shortWait;
 
-                // a veces doble apagón
+                // a veces doble apagon
                 if (Random.value < 0.3f)
                     yield return shortWait;
             }
             else
             {
                 // intensidad variable, no solo on/off
-                flashlight.intensity = Random.Range(0.5f, 10f);
+                flashlight.intensity = Random.Range(0.5f, baseIntensity);
                 yield return new WaitForSeconds(Random.Range(0.08f, 0.25f));
             }
         }
     }
 
-    // Antes buscaba "EnemyBase", que ya no existe en el proyecto.
-    // Barney vive en EnemyController, así que apuntamos directo ahí.
+    // Barney vive en EnemyController. La luz no atraviesa paredes.
     private void DetectEnemy()
     {
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, flashlightDistance, enemyLayer))
+        if (LineOfSight.TryHit(ray, flashlightDistance, enemyLayer, obstacleLayer, out RaycastHit hit, detectRadius))
         {
-            EnemyController barney = hit.collider.GetComponent<EnemyController>();
+            EnemyController barney = hit.collider.GetComponentInParent<EnemyController>();
             if (barney != null)
                 barney.OnFlashlightHit();
         }
@@ -170,7 +201,12 @@ public class FlashlightSystem : MonoBehaviour
             UpdateFlickerRoutine();
 
             if (battery <= 0 && isOn)
-                ToggleFlashlight();
+            {
+                SetOn(false);
+                toggleFeedback?.PlayFeedbacks();
+            }
         }
     }
+
+    public bool IsOn => isOn;
 }

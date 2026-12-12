@@ -29,3 +29,5 @@
 .slot--selected { background-image: url('slot_selected.png'); translate: 0 -6px; }
 .slot-icon { position: absolute; left: 14px; top: 18px; right: 14px; bottom: 12px; -unity-background-scale-mode: scale-to-fit; }
 .slot-key { position: absolute; left: 36px; top: -15px; width: 43px; height: 32px; margin: 0; padding: 7px 0 0 0; background-image: url('tag.png'); color: rgb(14, 6, 12); font-size: 23px; -unity-text-align: middle-center; }
+.flash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgb(255, 255, 255); opacity: 0; transition-property: opacity; transition-duration: 0.5s; }
+.flash--on { opacity: 0.9; transition-duration: 0s; }
