@@ -10,10 +10,10 @@ using UnityEngine.UIElements;
 public class OptionsUI : MonoBehaviour
 {
     [SerializeField] private MainMenu menu;
-    [SerializeField] private AudioSettingsManager audioSettings;
-    [SerializeField] private LanguageSelector languageSelector;
-    [SerializeField] private SettingsResetManager resetManager;
-    [SerializeField] private UnityEngine.UI.Slider sensitivitySlider;
+    [SerializeField] private UnityEngine.Audio.AudioMixer mainMixer;
+    
+    
+    
 
     private enum Tab { General, Sound, Controls, Credits }
 
@@ -33,13 +33,13 @@ public class OptionsUI : MonoBehaviour
         root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("options");
         BuildResolutions();
         wasOpen = false;
-        root.style.display = DisplayStyle.None;
+        root.style.display = DisplayStyle.None; ApplyAllVolumes(); StartCoroutine(InitLanguage());
     }
 
     private void Update()
     {
         if (root == null || menu == null) return;
-        bool open = menu.CanvasOpciones != null && menu.CanvasOpciones.activeSelf;
+        bool open = menu.OptionsOpen;
         root.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
         if (open && !wasOpen) { tab = Tab.General; ApplyGrain(); Build(); }
         wasOpen = open;
@@ -92,22 +92,51 @@ public class OptionsUI : MonoBehaviour
 
     private void ResetAll()
     {
-        try { if (resetManager != null) resetManager.ResetSettings(); } catch (Exception e) { Debug.LogWarning(e.Message); }
-        PlayerPrefs.SetFloat("MouseSensitivity", 1.5f);
+        SetVolume("MasterVolume", 1f); SetVolume("MusicVolume", 1f); SetVolume("SFXVolume", 1f);
+        ApplySensitivity(1.5f);
+        SetLocale(0);
         SetFlag("Opt_VSync", true); SetFlag("Opt_HUD", true); SetFlag("Opt_Subs", true); SetFlag("Opt_Grain", true);
         QualitySettings.vSyncCount = 1;
         ApplyGrain();
-        ApplySensitivity(1.5f);
-        if (audioSettings != null) { audioSettings.SetMasterVolume(1f); audioSettings.SetMusicVolume(1f); audioSettings.SetSFXVolume(1f); }
-        PlayerPrefs.Save();
         Build();
+    }
+
+    // ---------- audio e idioma (sin Canvas viejo) ----------
+    private void SetVolume(string key, float value)
+    {
+        PlayerPrefs.SetFloat(key, value);
+        PlayerPrefs.Save();
+        if (mainMixer == null) return;
+        float dB = value > 0.0001f ? Mathf.Log10(value) * 20f : -80f;
+        mainMixer.SetFloat(key, dB);
+    }
+
+    private void ApplyAllVolumes()
+    {
+        foreach (var k in new[] { "MasterVolume", "MusicVolume", "SFXVolume" })
+            SetVolume(k, PlayerPrefs.GetFloat(k, 1f));
+    }
+
+    private System.Collections.IEnumerator InitLanguage()
+    {
+        yield return UnityEngine.Localization.Settings.LocalizationSettings.InitializationOperation;
+        SetLocale(PlayerPrefs.GetInt("Language", 0));
+        if (root != null && root.style.display == DisplayStyle.Flex) Build();
+    }
+
+    private void SetLocale(int index)
+    {
+        PlayerPrefs.SetInt("Language", index);
+        PlayerPrefs.Save();
+        var locales = UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales.Locales;
+        if (index >= 0 && index < locales.Count) UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale = locales[index];
     }
 
     private void ApplySensitivity(float v)
     {
         PlayerPrefs.SetFloat("MouseSensitivity", v);
         PlayerPrefs.Save();
-        if (sensitivitySlider != null) sensitivitySlider.value = v;
+        
         var m = FindFirstObjectByType<MouseSensitivityManager>();
         if (m != null) m.ApplySensitivity();
     }
@@ -182,10 +211,10 @@ public class OptionsUI : MonoBehaviour
         tab = t;
         if (menu != null)
         {
-            if (t == Tab.General) menu.OnClickPanelGeneral();
-            else if (t == Tab.Sound) menu.OnClickPanelSonidos();
-            else if (t == Tab.Controls) menu.OnClickPanelControles();
-            else menu.OnClickPanelCreditos();
+            if (t == Tab.General) menu.PlayClick();
+            else if (t == Tab.Sound) menu.PlayClick();
+            else if (t == Tab.Controls) menu.PlayClick();
+            else menu.PlayClick();
         }
         Build();
     }
@@ -239,7 +268,7 @@ public class OptionsUI : MonoBehaviour
         Stepper(body, "ic-globe", L("Idioma", "Language", "Langue"), () => langs[Mathf.Clamp(Lang, 0, 2)], d =>
         {
             int idx = (Lang + d + 3) % 3;
-            try { if (languageSelector != null) languageSelector.ChangeLanguage(idx); } catch (Exception ex) { Debug.LogWarning(ex.Message); }
+            SetLocale(idx);
             PlayerPrefs.SetInt("Language", idx); PlayerPrefs.Save();
             root.schedule.Execute(Build);
         });
@@ -256,9 +285,9 @@ public class OptionsUI : MonoBehaviour
     private void BuildSound(VisualElement body)
     {
         Func<float, string> pct = v => Mathf.RoundToInt(v * 100f) + "%";
-        SliderRow(body, "ic-speaker", L("Volumen General", "Master Volume", "Volume général"), 0f, 1f, PlayerPrefs.GetFloat("MasterVolume", 1f), v => { if (audioSettings != null) audioSettings.SetMasterVolume(v); }, pct);
-        SliderRow(body, "ic-note", L("Música", "Music", "Musique"), 0f, 1f, PlayerPrefs.GetFloat("MusicVolume", 1f), v => { if (audioSettings != null) audioSettings.SetMusicVolume(v); }, pct);
-        SliderRow(body, "ic-star", L("Efectos de Sonido", "Sound Effects", "Effets sonores"), 0f, 1f, PlayerPrefs.GetFloat("SFXVolume", 1f), v => { if (audioSettings != null) audioSettings.SetSFXVolume(v); }, pct);
+        SliderRow(body, "ic-speaker", L("Volumen General", "Master Volume", "Volume général"), 0f, 1f, PlayerPrefs.GetFloat("MasterVolume", 1f), v => { SetVolume("MasterVolume", v); }, pct);
+        SliderRow(body, "ic-note", L("Música", "Music", "Musique"), 0f, 1f, PlayerPrefs.GetFloat("MusicVolume", 1f), v => { SetVolume("MusicVolume", v); }, pct);
+        SliderRow(body, "ic-star", L("Efectos de Sonido", "Sound Effects", "Effets sonores"), 0f, 1f, PlayerPrefs.GetFloat("SFXVolume", 1f), v => { SetVolume("SFXVolume", v); }, pct);
     }
 
     private void BuildControls(VisualElement body)

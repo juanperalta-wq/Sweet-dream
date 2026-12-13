@@ -6,53 +6,31 @@ using UnityEngine;
 
 public class MainMenu : MonoBehaviour
 {
-    [BoxGroup("Botones"), Required]
-    [SerializeField] private GameObject botonPlay;
-
-    [BoxGroup("Botones"), Required]
-    [SerializeField] private GameObject botonOption;
-
-    [BoxGroup("Botones"), Required]
-    [SerializeField] private GameObject botonQuit;
-
-    [BoxGroup("Paneles"), Required]
-    [SerializeField] private GameObject panelGeneral;
-
-    [BoxGroup("Paneles"), Required]
-    [SerializeField] private GameObject panelSonidos;
-
-    [BoxGroup("Paneles"), Required]
-    [SerializeField] private GameObject panelControles;
-
-    [BoxGroup("Paneles"), Required]
-    [SerializeField] private GameObject panelCreditos;
-
     [BoxGroup("Referencias"), Required]
     public CinemachineCamera CameraIU;
 
     [BoxGroup("Referencias"), Required]
-    public GameObject Canvas;
-
-    [BoxGroup("Referencias"), Required]
-    public GameObject CanvasOpciones;
-
-    [BoxGroup("Referencias"), Required]
     [SerializeField] private CorrutinaCamera CorrutinaCamera;
 
-    [BoxGroup("Sound")]
-    [Required]
+    [BoxGroup("Sound"), Required]
     [SerializeField] private MMF_Player BTNFeedBack;
-    [BoxGroup("Sound")]
-    [Required]
+
+    [BoxGroup("Sound"), Required]
     [SerializeField] private AudioClip menuMusic;
 
-    public event Action<GameObject> onHighlight;
-    public event Action<GameObject> onSelect;
+    public const int ItemPlay = 0;
+    public const int ItemOptions = 1;
+    public const int ItemQuit = 2;
+    private const int ItemCount = 3;
+
+    public event Action<int> onHighlight;
+    public event Action<int> onSelect;
+
+    public bool MainOpen { get; private set; } = true;
+    public bool OptionsOpen { get; private set; }
 
     [FoldoutGroup("Debug"), ReadOnly, ShowInInspector]
-    private Node<GameObject> current;
-
-    private CircularDoubleLinkedList<GameObject> menuItems = new();
+    private int current;
 
     private void OnEnable()
     {
@@ -70,60 +48,49 @@ public class MainMenu : MonoBehaviour
 
     private void Start()
     {
-        menuItems.Add(botonPlay);
-        menuItems.Add(botonOption);
-        menuItems.Add(botonQuit);
-
-        current = menuItems.head;
-        onHighlight?.Invoke(current.Value);
-
-        CloseAllPanels();
-        OpenPanelGeneral();
+        current = ItemPlay;
+        onHighlight?.Invoke(current);
         MusicPlayer.Instance.Play(menuMusic);
     }
 
-    public void SetCurrent(GameObject item)
+    public void SetCurrent(int index)
     {
-        Node<GameObject> node = menuItems.head;
-        for (int i = 0; i < 3 && node != null; i++)
-        {
-            if (node.Value == item)
-            {
-                current = node;
-                onHighlight?.Invoke(item);
-                return;
-            }
-            node = node.Next;
-        }
+        if (index < 0 || index >= ItemCount) return;
+        current = index;
+        onHighlight?.Invoke(current);
     }
 
     private void HandleNavigate(Vector2 input)
     {
-        if (input.y < 0)
-            current = current.Next;
-        else if (input.y > 0)
-            current = current.Prev;
+        if (!MainOpen) return;
 
-        onHighlight?.Invoke(current.Value);
+        if (input.y < 0)
+            current = (current + 1) % ItemCount;
+        else if (input.y > 0)
+            current = (current + ItemCount - 1) % ItemCount;
+        else
+            return;
+
+        onHighlight?.Invoke(current);
     }
 
     private void HandleSubmit()
     {
-        onSelect?.Invoke(current.Value);
+        if (!MainOpen) return;
+        onSelect?.Invoke(current);
 
-        if (current.Value == botonPlay)
-            PlayGame();
-        else if (current.Value == botonOption)
-            OpenOptions();
-        else if (current.Value == botonQuit)
-            QuitGame();
+        if (current == ItemPlay) PlayGame();
+        else if (current == ItemOptions) OpenOptions();
+        else if (current == ItemQuit) QuitGame();
     }
+
+    public void PlayClick() => BTNFeedBack?.PlayFeedbacks();
 
     public void PlayGame()
     {
         BTNFeedBack?.PlayFeedbacks();
         CameraIU.Priority = 20;
-        Canvas.SetActive(false);
+        MainOpen = false;
         CorrutinaCamera.InitiationCoroutine();
         MusicPlayer.Instance.Stop();
     }
@@ -131,10 +98,8 @@ public class MainMenu : MonoBehaviour
     public void OpenOptions()
     {
         BTNFeedBack?.PlayFeedbacks();
-        Canvas.SetActive(false);
-        CanvasOpciones.SetActive(true);
-
-        OpenPanelGeneral();
+        MainOpen = false;
+        OptionsOpen = true;
     }
 
     public void QuitGame()
@@ -143,60 +108,12 @@ public class MainMenu : MonoBehaviour
         Application.Quit();
     }
 
-    // Paneles
-    // Paneles - lógica pura, sin sonido (usado también desde Start())
-    public void OpenPanelGeneral() => OpenPanel(panelGeneral);
-    public void OpenPanelSonidos() => OpenPanel(panelSonidos);
-    public void OpenPanelControles() => OpenPanel(panelControles);
-    public void OpenPanelCreditos() => OpenPanel(panelCreditos);
-
-    // Wrappers con sonido — conectá ESTOS a los botones/tabs en el inspector (OnClick)
-    public void OnClickPanelGeneral()
-    {
-        OpenPanelGeneral();
-        BTNFeedBack?.PlayFeedbacks();
-    }
-
-    public void OnClickPanelSonidos()
-    {
-        OpenPanelSonidos();
-        BTNFeedBack?.PlayFeedbacks();
-    }
-
-    public void OnClickPanelControles()
-    {
-        OpenPanelControles();
-        BTNFeedBack?.PlayFeedbacks();
-    }
-
-    public void OnClickPanelCreditos()
-    {
-        OpenPanelCreditos();
-        BTNFeedBack?.PlayFeedbacks();
-    }
-
-    private void CloseAllPanels()
-    {
-        panelGeneral.SetActive(false);
-        panelSonidos.SetActive(false);
-        panelControles.SetActive(false);
-        panelCreditos.SetActive(false);
-    }
-
-    private void OpenPanel(GameObject panel)
-    {
-        CloseAllPanels();
-        panel.SetActive(true);
-    }
-
     public void HandleCancel()
     {
-        if (CanvasOpciones != null && CanvasOpciones.activeSelf)
+        if (OptionsOpen)
         {
-            CloseAllPanels();
-
-            CanvasOpciones.SetActive(false);
-            Canvas.SetActive(true);
+            OptionsOpen = false;
+            MainOpen = true;
         }
     }
 }
