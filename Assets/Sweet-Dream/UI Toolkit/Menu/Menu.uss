@@ -8,3 +8,5 @@
 .item--selected .item-label { color: rgb(255, 255, 255); }
 .arrow { position: absolute; left: 22px; top: 22px; font-size: 32px; color: rgb(226, 220, 232); }
 .item--selected .arrow { opacity: 0; }
+
+.logo { width: 640px; height: 320px; margin: -60px 0 10px -40px; background-image: url('logo.png'); -unity-background-scale-mode: scale-to-fit; }

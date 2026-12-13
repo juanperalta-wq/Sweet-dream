@@ -32,6 +32,7 @@ public class ScreenPanelInput : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null || settings == null || settings.targetTexture == null) return invalid;
         Vector2 uv;
+        screenPosition.y = Screen.height - screenPosition.y; // UI Toolkit entrega Y con origen arriba
         if (!pointer.TryGetUV(cam.ScreenPointToRay(screenPosition), out uv)) return invalid;
         var rt = settings.targetTexture;
         return new Vector2(uv.x * rt.width, (1f - uv.y) * rt.height);

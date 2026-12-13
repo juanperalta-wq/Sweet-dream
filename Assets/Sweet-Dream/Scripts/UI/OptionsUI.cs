@@ -276,7 +276,7 @@ public class OptionsUI : MonoBehaviour
         var head = E("o-head", panel);
         E("o-head-icon " + icon, head).pickingMode = PickingMode.Ignore;
         Lb(title, "o-head-text", head);
-        if (tab != Tab.Idle)
+        if (false) // las pestañas ahora son los casetes 3D
         {
             var bar = E("o-hbar", panel);
             string[] names = { L("GENERAL", "GENERAL", "GÉNÉRAL"), L("SONIDOS", "SOUND", "SON"), L("CONTROLES", "CONTROLS", "COMMANDES"), L("CRÉDITOS", "CREDITS", "CRÉDITS") };

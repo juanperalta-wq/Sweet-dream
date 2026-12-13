@@ -2,7 +2,7 @@
     <Style src='Menu.uss' />
     <ui:VisualElement name='menu' class='menu' picking-mode='Ignore'>
         <ui:VisualElement class='menu-col' picking-mode='Ignore'>
-            <ui:Label name='title' class='title' text='Sweet&#10;Dream' picking-mode='Ignore' />
+            <ui:VisualElement name='title' class='logo' picking-mode='Ignore' />
             <ui:VisualElement name='play' class='item'><ui:VisualElement class='brush' picking-mode='Ignore' /><ui:Label class='arrow' text='&#9658;' picking-mode='Ignore' /><ui:Label class='item-label' text='JUGAR' picking-mode='Ignore' /></ui:VisualElement>
             <ui:VisualElement name='options' class='item'><ui:VisualElement class='brush' picking-mode='Ignore' /><ui:Label class='arrow' text='&#9658;' picking-mode='Ignore' /><ui:Label class='item-label' text='OPCIONES' picking-mode='Ignore' /></ui:VisualElement>
             <ui:VisualElement name='quit' class='item'><ui:VisualElement class='brush' picking-mode='Ignore' /><ui:Label class='arrow' text='&#9658;' picking-mode='Ignore' /><ui:Label class='item-label' text='SALIR' picking-mode='Ignore' /></ui:VisualElement>
