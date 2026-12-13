@@ -3,7 +3,17 @@ guid: bea5f4cd3e9bc4745a36d44babb7c403
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "L\xE1mpara _ Cobre del reflector"
+    second: {fileID: 2100000, guid: 0d441e812178d9742a557c7bed161eae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "L\xE1mpara _ Esmalte negro envejecido"
+    second: {fileID: 2100000, guid: ec943a732aa17de48a1cd83cdf3ffa2d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
