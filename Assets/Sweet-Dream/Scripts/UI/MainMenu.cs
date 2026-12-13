@@ -6,11 +6,19 @@ using UnityEngine;
 
 public class MainMenu : MonoBehaviour
 {
+    public enum MenuState { Main, Cassettes, Screen, Playing }
+
     [BoxGroup("Referencias"), Required]
     public CinemachineCamera CameraIU;
 
     [BoxGroup("Referencias"), Required]
     [SerializeField] private CorrutinaCamera CorrutinaCamera;
+
+    [BoxGroup("Opciones")]
+    [SerializeField] private CinemachineCamera cameraCasets;
+
+    [BoxGroup("Opciones")]
+    [SerializeField] private CinemachineCamera cameraPCOptions;
 
     [BoxGroup("Sound"), Required]
     [SerializeField] private MMF_Player BTNFeedBack;
@@ -25,9 +33,13 @@ public class MainMenu : MonoBehaviour
 
     public event Action<int> onHighlight;
     public event Action<int> onSelect;
+    public event Action<MenuState> onStateChanged;
+    public event Action<int> onTabChanged;
 
-    public bool MainOpen { get; private set; } = true;
-    public bool OptionsOpen { get; private set; }
+    public MenuState State { get; private set; } = MenuState.Main;
+    public int CurrentTab { get; private set; } = -1;
+    public bool MainOpen => State == MenuState.Main;
+    public bool OptionsOpen => State == MenuState.Cassettes || State == MenuState.Screen;
 
     [FoldoutGroup("Debug"), ReadOnly, ShowInInspector]
     private int current;
@@ -48,6 +60,7 @@ public class MainMenu : MonoBehaviour
 
     private void Start()
     {
+        ApplyCameras();
         current = ItemPlay;
         onHighlight?.Invoke(current);
         MusicPlayer.Instance.Play(menuMusic);
@@ -88,18 +101,28 @@ public class MainMenu : MonoBehaviour
 
     public void PlayGame()
     {
+        if (!MainOpen) return;
         BTNFeedBack?.PlayFeedbacks();
         CameraIU.Priority = 20;
-        MainOpen = false;
         CorrutinaCamera.InitiationCoroutine();
         MusicPlayer.Instance.Stop();
+        SetState(MenuState.Playing);
     }
 
     public void OpenOptions()
     {
         BTNFeedBack?.PlayFeedbacks();
-        MainOpen = false;
-        OptionsOpen = true;
+        CurrentTab = -1;
+        SetState(MenuState.Cassettes);
+    }
+
+    public void SelectTab(int tab)
+    {
+        if (tab < 0 || tab > 3) return;
+        BTNFeedBack?.PlayFeedbacks();
+        CurrentTab = tab;
+        SetState(MenuState.Screen);
+        onTabChanged?.Invoke(tab);
     }
 
     public void QuitGame()
@@ -110,10 +133,28 @@ public class MainMenu : MonoBehaviour
 
     public void HandleCancel()
     {
-        if (OptionsOpen)
+        if (State == MenuState.Screen) { CurrentTab = -1; SetState(MenuState.Cassettes); }
+        else if (State == MenuState.Cassettes) SetState(MenuState.Main);
+    }
+
+    private void SetState(MenuState s)
+    {
+        State = s;
+        ApplyCameras();
+        onStateChanged?.Invoke(s);
+    }
+
+    private void ApplyCameras()
+    {
+        if (cameraCasets != null)
         {
-            OptionsOpen = false;
-            MainOpen = true;
+            if (State == MenuState.Cassettes || State == MenuState.Screen) cameraCasets.Priority = 30;
+            else cameraCasets.Priority = new PrioritySettings { Enabled = false, Value = 0 };
+        }
+        if (cameraPCOptions != null)
+        {
+            if (State == MenuState.Screen && CurrentTab >= 0) cameraPCOptions.Priority = 31;
+            else cameraPCOptions.Priority = new PrioritySettings { Enabled = false, Value = 0 };
         }
     }
 }

@@ -1,14 +1,65 @@
 fileFormatVersion: 2
-guid: c3c008ba2fb00a34084118448dd6318b
+guid: ee79f26b5458fc249970794b63c90f0f
 ModelImporter:
-  serializedVersion: 24200
+  serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Base CRT
+    second: {fileID: 2100000, guid: bb518a76aabce14449cc35f0ef1f6460, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Costado CRT derecho
+    second: {fileID: 2100000, guid: 2b5f118828e5f1949a21b144d2af508c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "SD PC _ Costado CRT izquierdo con calcoman\xEDa"
+    second: {fileID: 2100000, guid: a8d0693cbdd500b47b49f5a4f655d076, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Costado del gabinete
+    second: {fileID: 2100000, guid: 20247d88913c99e46aa1efdee223accb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Cristal CRT oscuro
+    second: {fileID: 2100000, guid: be66142c856feda40b90646ed2751fca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Frente del gabinete
+    second: {fileID: 2100000, guid: 20c8eca14e6127c4e9e1c8730415de21, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Leyendas de teclas
+    second: {fileID: 2100000, guid: 80218780c4b355e4d8f73dcb1f028cae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Marco del CRT
+    second: {fileID: 2100000, guid: 95330276a4105c74eaa6be4a69ea03d8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "SD PC _ Pl\xE1stico beige envejecido"
+    second: {fileID: 2100000, guid: 8f39513696926ce4e9b54645970bd414, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SD PC _ Tapa trasera CRT
+    second: {fileID: 2100000, guid: 64d3b4294f2384d44baf9b4f7a2aac68, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1
+    searchTexturesGlobally: 0
   animations:
     legacyGenerateAnimations: 4
     bakeSimulation: 0

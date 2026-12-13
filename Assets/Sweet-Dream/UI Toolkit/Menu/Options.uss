@@ -77,3 +77,17 @@
 .o-body .unity-scroller { width: 10px; }
 .o-body .unity-scroller .unity-base-slider__tracker { background-color: rgba(255, 255, 255, 0.08); border-width: 0; }
 .o-body .unity-scroller .unity-base-slider__dragger { background-color: var(--accent); border-width: 0; border-radius: 3px; }
+.options.screen { background-color: rgb(6, 3, 10); }
+.options.screen .o-panel { left: 24px; top: 20px; width: 976px; height: 728px; border-width: 2px; padding: 20px 28px 12px 28px; background-color: rgba(6, 3, 10, 0.0); }
+.options.screen .o-head { height: 64px; margin-bottom: 10px; }
+.options.screen .o-head-icon { width: 46px; height: 46px; margin-right: 18px; }
+.options.screen .o-head-text { font-size: 40px; letter-spacing: 7px; }
+.options.screen .o-footer { position: absolute; left: 28px; right: 28px; bottom: 14px; height: 44px; padding-top: 8px; }
+.o-hbar { flex-direction: row; height: 44px; margin-bottom: 8px; }
+.o-hbtn { flex-grow: 1; align-items: center; justify-content: center; margin-right: 8px; border-width: 1px; border-color: rgba(200, 170, 215, 0.3); background-color: rgba(14, 8, 20, 0.9); }
+.o-hbtn:hover { border-color: var(--accent); }
+.o-hbtn--on { border-width: 2px; border-color: var(--accent); background-color: rgba(118, 36, 160, 0.45); }
+.o-hbtn-text { font-size: 22px; color: rgb(226, 216, 234); letter-spacing: 2px; }
+.o-idle { flex-grow: 1; align-items: center; justify-content: center; }
+.o-idle-text { font-size: 46px; color: rgb(214, 196, 224); letter-spacing: 4px; }
+.o-idle-cursor { font-size: 46px; color: var(--accent); }

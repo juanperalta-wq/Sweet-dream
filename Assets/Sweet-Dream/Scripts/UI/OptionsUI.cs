@@ -10,12 +10,13 @@ using UnityEngine.UIElements;
 public class OptionsUI : MonoBehaviour
 {
     [SerializeField] private MainMenu menu;
+    [SerializeField] private bool screenMode;
     [SerializeField] private UnityEngine.Audio.AudioMixer mainMixer;
     
     
     
 
-    private enum Tab { General, Sound, Controls, Credits }
+    private enum Tab { General, Sound, Controls, Credits, Idle }
 
     private VisualElement root;
     private Tab tab = Tab.General;
@@ -34,11 +35,23 @@ public class OptionsUI : MonoBehaviour
         BuildResolutions();
         wasOpen = false;
         root.style.display = DisplayStyle.None; ApplyAllVolumes(); StartCoroutine(InitLanguage());
+        if (screenMode) { root.style.display = DisplayStyle.Flex; root.AddToClassList("screen"); tab = Tab.Idle; Build(); }
     }
 
     private void Update()
     {
         if (root == null || menu == null) return;
+        if (screenMode)
+        {
+            Tab want = (menu.State == MainMenu.MenuState.Screen && menu.CurrentTab >= 0) ? (Tab)menu.CurrentTab : Tab.Idle;
+            if (want != tab) { tab = want; Build(); }
+            if (menu.State == MainMenu.MenuState.Screen && Keyboard.current != null)
+            {
+                if (Keyboard.current.rKey.wasPressedThisFrame) ResetAll();
+                if (Keyboard.current.aKey.wasPressedThisFrame && tab == Tab.General) ApplyScreen();
+            }
+            return;
+        }
         bool open = menu.OptionsOpen;
         root.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
         if (open && !wasOpen) { tab = Tab.General; ApplyGrain(); Build(); }
@@ -222,6 +235,7 @@ public class OptionsUI : MonoBehaviour
     private void Build()
     {
         root.Clear();
+        if (screenMode) { BuildScreen(); return; }
         root.EnableInClassList("theme-cyan", tab == Tab.Sound);
         E("shade", root).pickingMode = PickingMode.Ignore;
         var logo = Lb("Sweet\nDream", "o-logo typewriter", root);
@@ -251,6 +265,61 @@ public class OptionsUI : MonoBehaviour
         else BuildCredits(body);
 
         BuildFooter();
+    }
+
+    private void BuildScreen()
+    {
+        root.EnableInClassList("theme-cyan", tab == Tab.Sound);
+        var panel = E("o-panel", root);
+        string title = tab == Tab.General ? L("GENERAL", "GENERAL", "GÉNÉRAL") : tab == Tab.Sound ? L("SONIDOS", "SOUND", "SON") : tab == Tab.Controls ? L("CONTROLES", "CONTROLS", "COMMANDES") : tab == Tab.Credits ? L("CRÉDITOS", "CREDITS", "CRÉDITS") : "SWEET DREAM OS";
+        string icon = tab == Tab.General ? "ic-gear" : tab == Tab.Sound ? "ic-speaker" : tab == Tab.Controls ? "ic-gamepad" : tab == Tab.Credits ? "ic-people" : "ic-monitor";
+        var head = E("o-head", panel);
+        E("o-head-icon " + icon, head).pickingMode = PickingMode.Ignore;
+        Lb(title, "o-head-text", head);
+        if (tab != Tab.Idle)
+        {
+            var bar = E("o-hbar", panel);
+            string[] names = { L("GENERAL", "GENERAL", "GÉNÉRAL"), L("SONIDOS", "SOUND", "SON"), L("CONTROLES", "CONTROLS", "COMMANDES"), L("CRÉDITOS", "CREDITS", "CRÉDITS") };
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                var b = E("o-hbtn" + ((int)tab == i ? " o-hbtn--on" : ""), bar);
+                Lb(names[i], "o-hbtn-text", b);
+                b.RegisterCallback<ClickEvent>(e => menu.SelectTab(idx));
+            }
+        }
+        var body = E("o-body", panel);
+        if (tab == Tab.General) BuildGeneral(body);
+        else if (tab == Tab.Sound) BuildSound(body);
+        else if (tab == Tab.Controls) BuildControls(body);
+        else if (tab == Tab.Credits) BuildCredits(body);
+        else
+        {
+            var c = E("o-idle", body);
+            Lb(L("Elige un casete", "Choose a tape", "Choisis une cassette"), "o-idle-text typewriter", c);
+            Lb("_", "o-idle-cursor typewriter", c);
+        }
+        BuildFooterScreen(panel);
+    }
+
+    private void BuildFooterScreen(VisualElement panel)
+    {
+        var f = E("o-footer", panel);
+        var left = E("o-fgroup", f);
+        var back = E("o-fitem", left); back.style.marginLeft = 0;
+        Lb("ESC", "o-key", back); Lb(L("Volver", "Back", "Retour"), "o-fl", back);
+        back.RegisterCallback<ClickEvent>(e => menu.HandleCancel());
+        if (tab == Tab.Idle) return;
+        var right = E("o-fgroup", f);
+        var reset = E("o-fitem", right);
+        Lb("R", "o-key", reset); Lb(L("Restablecer", "Reset", "Réinit."), "o-fl", reset);
+        reset.RegisterCallback<ClickEvent>(e => ResetAll());
+        if (tab == Tab.General)
+        {
+            var apply = E("o-fitem", right);
+            Lb("A", "o-key", apply); Lb(L("Aplicar", "Apply", "Appliquer"), "o-fl", apply);
+            apply.RegisterCallback<ClickEvent>(e => ApplyScreen());
+        }
     }
 
     private void AddTab(VisualElement parent, Tab t, string icon, string text)
@@ -299,7 +368,7 @@ public class OptionsUI : MonoBehaviour
         Lb(L("ACCIÓN", "ACTION", "ACTION"), "o-th-l", th);
         Lb(kbMode ? L("TECLA", "KEY", "TOUCHE") : L("BOTÓN", "BUTTON", "BOUTON"), "o-th-r", th);
         var sv = new ScrollView(ScrollViewMode.Vertical);
-        sv.style.height = 520;
+        sv.style.height = screenMode ? 350 : 520;
         sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         body.Add(sv);
         string[][] kb = {

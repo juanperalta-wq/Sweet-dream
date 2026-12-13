@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Neon_General
+  m_Shader: {fileID: 4800000, guid: 8b53f65d53a252f4987873538913d589, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Glow: 0
+    - _Thickness: 0.03240059
+    m_Colors:
+    - _Center: {r: 0, g: 0.03413351, b: -0.021315753, a: 0}
+    - _Color: {r: 3.4, g: 0.7, b: 4.6, a: 1}
+    - _Extents: {r: 0.5, g: 0.17262761, b: 0.28178528, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

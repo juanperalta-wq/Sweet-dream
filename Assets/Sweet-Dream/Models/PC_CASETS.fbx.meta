@@ -3,7 +3,22 @@ guid: 00e26912d7464bc4899482f7a6fec676
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "CRT _ Men\xFA Sweet Dream"
+    second: {fileID: 2100000, guid: 87c833de1d7c9d341a869986789ecc9f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "CRT _ Pl\xE1stico gris violeta"
+    second: {fileID: 2100000, guid: ce78c77453bc8f14898320befc3274c2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Teclado _ Leyendas
+    second: {fileID: 2100000, guid: e3dad48fe83175e419802d7e39e4f590, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -31,7 +46,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 0
+    isReadable: 1
   meshes:
     lODScreenPercentages: []
     globalScale: 1
