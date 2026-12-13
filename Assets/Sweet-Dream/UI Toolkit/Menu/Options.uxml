@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui='UnityEngine.UIElements'>
+    <Style src='Options.uss' />
+    <ui:VisualElement name='options' class='options' picking-mode='Ignore' />
+</ui:UXML>

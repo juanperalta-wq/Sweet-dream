@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui='UnityEngine.UIElements'>
+    <Style src='VHS.uss' />
+    <ui:VisualElement name='vhs' class='vhs' picking-mode='Ignore'>
+        <ui:VisualElement class='vhs-corner vhs-tl' picking-mode='Ignore' />
+        <ui:VisualElement class='vhs-corner vhs-tr' picking-mode='Ignore' />
+        <ui:VisualElement class='vhs-corner vhs-bl' picking-mode='Ignore' />
+        <ui:VisualElement class='vhs-corner vhs-br' picking-mode='Ignore' />
+        <ui:Label name='play' class='vhs-text vhs-play' text='PLAY &#9658;' picking-mode='Ignore' />
+        <ui:Label name='os' class='vhs-text vhs-os' text='FACTORY OS v1.0.3' picking-mode='Ignore' />
+        <ui:Label name='date' class='vhs-text vhs-date' text='JUN 24 2004&#10;PM 11:47' picking-mode='Ignore' />
+    </ui:VisualElement>
+</ui:UXML>

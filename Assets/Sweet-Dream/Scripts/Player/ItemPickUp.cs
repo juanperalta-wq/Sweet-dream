@@ -9,6 +9,9 @@ public class ItemPickUp : MonoBehaviour, IInteractable
     [SerializeField] private Rigidbody rb;
     [SerializeField] private Collider coll;
     private bool isEquipped = false;
+    private Renderer[] renderers;
+    private MaterialPropertyBlock noGlow;
+    private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
     private ObjectDescription objectDescription;
 
     private void Awake()
@@ -17,6 +20,7 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         if (coll == null) coll = GetComponent<Collider>();
         originalScale = transform.localScale;
         objectDescription = GetComponent<ObjectDescription>();
+        renderers = GetComponentsInChildren<Renderer>(true);
     }
 
     public void Interact()
@@ -34,6 +38,7 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         rb.isKinematic = true;
         coll.isTrigger = true;
         coll.enabled = false;
+        SetProximityGlow(false);
         transform.SetParent(equipPoint);
         transform.localPosition = equipPosition;
         transform.localRotation = Quaternion.Euler(equipRotation);
@@ -58,12 +63,28 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         rb.isKinematic = false;
         coll.isTrigger = false;
         coll.enabled = true;
+        SetProximityGlow(true);
         transform.SetParent(null);
         transform.position = dropPosition;
         transform.localScale = originalScale;
         gameObject.SetActive(true);
 
         if (objectDescription != null) objectDescription.Soltar();
+    }
+
+    // El shader Item_Interactable_Proximity brilla al acercarte. En la mano no debe brillar.
+    private void SetProximityGlow(bool on)
+    {
+        if (renderers == null) return;
+
+        if (!on && noGlow == null)
+        {
+            noGlow = new MaterialPropertyBlock();
+            noGlow.SetFloat(IntensityId, 0f);
+        }
+
+        foreach (Renderer r in renderers)
+            r.SetPropertyBlock(on ? null : noGlow);
     }
 
     public ItemData ItemData => itemData;

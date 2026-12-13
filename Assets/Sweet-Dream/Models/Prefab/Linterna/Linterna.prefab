@@ -54,11 +54,15 @@ MonoBehaviour:
   flashlight: {fileID: 9201671303450935148}
   playerCamera: {fileID: 0}
   flashlightDistance: 12
+  detectRadius: 0.35
   toggleFeedback: {fileID: 1607310635234151528}
   TargetProgressBar: {fileID: 0}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 128
+  obstacleLayer:
+    serializedVersion: 2
+    m_Bits: 0
 --- !u!114 &534592959906656460
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -137,6 +141,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectDescription
   description: '[Linterna]'
+  useFlash: 1
+  meshRenderer: {fileID: 0}
+  materialIndex: 0
 --- !u!1 &4747499797559726320
 GameObject:
   m_ObjectHideFlags: 0
@@ -584,6 +591,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 436b29418aa72d34ca1dc22f12742c8e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0886020772f751a40af42aaf55114900, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 436b29418aa72d34ca1dc22f12742c8e, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 99e829406a88e324a96d1209bc3f679a, type: 2}
     - target: {fileID: 919132149155446097, guid: 436b29418aa72d34ca1dc22f12742c8e, type: 3}
       propertyPath: m_Name
       value: Linterna

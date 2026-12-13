@@ -1,0 +1,11 @@
+.vhs { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-font-definition: url('project:///Assets/Sweet-Dream/UI Toolkit/HUD/SpecialElite-Regular.ttf'); }
+.vhs-text { position: absolute; color: rgba(225, 205, 235, 0.85); font-size: 34px; letter-spacing: 3px; -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0,0,0,0.8); }
+.vhs-play { left: 110px; top: 58px; }
+.vhs-os { right: 90px; top: 52px; font-size: 28px; }
+.vhs-date { left: 66px; bottom: 76px; font-size: 32px; }
+.vhs-corner { position: absolute; width: 64px; height: 64px; border-color: rgba(225, 205, 235, 0.75); }
+.vhs-tl { left: 44px; top: 36px; border-left-width: 4px; border-top-width: 4px; }
+.vhs-tr { right: 44px; top: 36px; border-right-width: 4px; border-top-width: 4px; }
+.vhs-bl { left: 44px; bottom: 36px; border-left-width: 4px; border-bottom-width: 4px; }
+.vhs-br { right: 44px; bottom: 36px; border-right-width: 4px; border-bottom-width: 4px; }
+.vhs-rec { position: absolute; left: 66px; top: 66px; width: 0; height: 0; }

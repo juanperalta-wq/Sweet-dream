@@ -82,6 +82,21 @@ public class MainMenu : MonoBehaviour
         MusicPlayer.Instance.Play(menuMusic);
     }
 
+    public void SetCurrent(GameObject item)
+    {
+        Node<GameObject> node = menuItems.head;
+        for (int i = 0; i < 3 && node != null; i++)
+        {
+            if (node.Value == item)
+            {
+                current = node;
+                onHighlight?.Invoke(item);
+                return;
+            }
+            node = node.Next;
+        }
+    }
+
     private void HandleNavigate(Vector2 input)
     {
         if (input.y < 0)
