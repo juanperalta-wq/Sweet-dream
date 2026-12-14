@@ -276,18 +276,6 @@ public class OptionsUI : MonoBehaviour
         var head = E("o-head", panel);
         E("o-head-icon " + icon, head).pickingMode = PickingMode.Ignore;
         Lb(title, "o-head-text", head);
-        if (false) // las pestañas ahora son los casetes 3D
-        {
-            var bar = E("o-hbar", panel);
-            string[] names = { L("GENERAL", "GENERAL", "GÉNÉRAL"), L("SONIDOS", "SOUND", "SON"), L("CONTROLES", "CONTROLS", "COMMANDES"), L("CRÉDITOS", "CREDITS", "CRÉDITS") };
-            for (int i = 0; i < 4; i++)
-            {
-                int idx = i;
-                var b = E("o-hbtn" + ((int)tab == i ? " o-hbtn--on" : ""), bar);
-                Lb(names[i], "o-hbtn-text", b);
-                b.RegisterCallback<ClickEvent>(e => menu.SelectTab(idx));
-            }
-        }
         var body = E("o-body", panel);
         if (tab == Tab.General) BuildGeneral(body);
         else if (tab == Tab.Sound) BuildSound(body);

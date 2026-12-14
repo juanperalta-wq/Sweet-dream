@@ -1,0 +1,380 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06dc8f8e684d73345ba5debf1d0b6752, type: 3}
+  m_Name: FactoryMapLayout
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::SweetDream.LevelDesign.FactoryMapLayout
+  footprint: {x: 60, y: 40}
+  wallHeight: 6
+  productionHeight: 8
+  outsideWall: 0.3
+  insideWall: 0.15
+  floorThickness: 0.2
+  ceilingThickness: 0.2
+  doorWidth: 1
+  doubleDoorWidth: 2
+  doorHeight: 2.4
+  ceilings: 1
+  colliders: 1
+  columns: 1
+  markers: 1
+  separateSouthWings: 1
+  outsideMaterial: {fileID: 2100000, guid: dc12346d60c8fea4180d406ccff80357, type: 2}
+  insideMaterial: {fileID: 2100000, guid: 960606c608f5fc249b425a4fd2dd5a5a, type: 2}
+  floorMaterial: {fileID: 2100000, guid: 5dcc57a9042fac5448c2b2169678a33d, type: 2}
+  ceilingMaterial: {fileID: 2100000, guid: da8935cf6f7c0b142b5f03d4d1cdf076, type: 2}
+  columnMaterial: {fileID: 2100000, guid: b363915df15599d4e8e43263924ed3ac, type: 2}
+  doorMarker: {fileID: 2100000, guid: 23875b95610d71941ac5f940aba327fb, type: 2}
+  windowMarker: {fileID: 2100000, guid: 80ded7bfb2cc74a4bb68afdfc0277330, type: 2}
+  spawnMarker: {fileID: 2100000, guid: 8d17b558e83aef548bb67542967ef6d9, type: 2}
+  exitMarker: {fileID: 2100000, guid: d4af7a61dfb54c34b830afd4ab8cf86d, type: 2}
+  rooms:
+  - name: 01_Recepcion
+    position: {x: 0.3, y: 0.3}
+    size: {x: 10, y: 8}
+    highCeiling: 0
+  - name: 02_Oficinas_Administrativas
+    position: {x: 0.3, y: 18.1}
+    size: {x: 8, y: 6}
+    highCeiling: 0
+  - name: 03_Sala_Seguridad
+    position: {x: 0.3, y: 11.95}
+    size: {x: 8, y: 6}
+    highCeiling: 0
+  - name: 04_Taller_Peluches
+    position: {x: 8.75, y: 31.7}
+    size: {x: 14, y: 8}
+    highCeiling: 0
+  - name: 05_Sala_Pintura
+    position: {x: 22.9, y: 31.7}
+    size: {x: 12, y: 8}
+    highCeiling: 0
+  - name: 06_Produccion
+    position: {x: 11.4, y: 11.95}
+    size: {x: 28, y: 16}
+    highCeiling: 1
+  - name: 07_Almacen_Materia_Prima
+    position: {x: 39.55, y: 31.7}
+    size: {x: 12, y: 8}
+    highCeiling: 0
+  - name: 08_Mantenimiento
+    position: {x: 51.7, y: 31.7}
+    size: {x: 8, y: 8}
+    highCeiling: 0
+  - name: 09_Empaquetado
+    position: {x: 39.55, y: 11.95}
+    size: {x: 8, y: 16}
+    highCeiling: 0
+  - name: 10_Almacen_Producto_Terminado
+    position: {x: 47.7, y: 11.95}
+    size: {x: 12, y: 16}
+    highCeiling: 0
+  - name: 11_Vestidores
+    position: {x: 14, y: 0.3}
+    size: {x: 8, y: 6}
+    highCeiling: 0
+  - name: 12_Banos
+    position: {x: 22.15, y: 0.3}
+    size: {x: 6, y: 6}
+    highCeiling: 0
+  - name: 13_Carga_Descarga
+    position: {x: 43.7, y: 0.3}
+    size: {x: 16, y: 8}
+    highCeiling: 0
+  openings:
+  - name: Entrada exterior
+    room: 0
+    side: 0
+    along: 0.5
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Recepci\xF3n a pasillo sur"
+    room: 0
+    side: 1
+    along: 0.65
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Recepci\xF3n a servicios"
+    room: 0
+    side: 3
+    along: 0.65
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Oficinas a pasillo oeste
+    room: 1
+    side: 3
+    along: 0.45
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Seguridad a pasillo oeste
+    room: 2
+    side: 3
+    along: 0.45
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Seguridad a oficinas
+    room: 2
+    side: 1
+    along: 0.55
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Taller a pasillo norte
+    room: 3
+    side: 0
+    along: 0.35
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Taller a pintura
+    room: 3
+    side: 3
+    along: 0.55
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Pintura a pasillo norte
+    room: 4
+    side: 0
+    along: 0.55
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Producci\xF3n a pasillo sur"
+    room: 5
+    side: 0
+    along: 0.28
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Producci\xF3n a pasillo norte"
+    room: 5
+    side: 1
+    along: 0.72
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Producci\xF3n a pasillo oeste"
+    room: 5
+    side: 2
+    along: 0.53
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Producci\xF3n a empaquetado"
+    room: 5
+    side: 3
+    along: 0.52
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Materia prima a pasillo norte
+    room: 6
+    side: 0
+    along: 0.38
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Mantenimiento a pasillo norte
+    room: 7
+    side: 0
+    along: 0.5
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Empaquetado a producto terminado
+    room: 8
+    side: 3
+    along: 0.52
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Empaquetado a pasillo sur
+    room: 8
+    side: 0
+    along: 0.48
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Empaquetado a pasillo norte
+    room: 8
+    side: 1
+    along: 0.5
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Producto terminado a carga
+    room: 9
+    side: 0
+    along: 0.53
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Producto terminado a pasillo norte
+    room: 9
+    side: 1
+    along: 0.6
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Vestidores a servicios
+    room: 10
+    side: 1
+    along: 0.5
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Ba\xF1os a servicios"
+    room: 11
+    side: 1
+    along: 0.5
+    window: 0
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Carga a pasillo sur
+    room: 12
+    side: 1
+    along: 0.65
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Salida de carga
+    room: 12
+    side: 0
+    along: 0.65
+    window: 0
+    doubleDoor: 1
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: "Recepci\xF3n fachada"
+    room: 0
+    side: 0
+    along: 0.21
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Oficinas fachada
+    room: 1
+    side: 2
+    along: 0.52
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Seguridad a pasillo
+    room: 2
+    side: 3
+    along: 0.79
+    window: 1
+    doubleDoor: 0
+    windowWidth: 1.1
+    sill: 2.8
+    head: 4.4
+  - name: Taller fachada
+    room: 3
+    side: 1
+    along: 0.5
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Pintura fachada
+    room: 4
+    side: 1
+    along: 0.5
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Materia prima fachada
+    room: 6
+    side: 1
+    along: 0.52
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Producto terminado fachada
+    room: 9
+    side: 3
+    along: 0.65
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
+  - name: Carga fachada
+    room: 12
+    side: 0
+    along: 0.28
+    window: 1
+    doubleDoor: 0
+    windowWidth: 2
+    sill: 2.8
+    head: 4.4
