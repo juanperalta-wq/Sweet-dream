@@ -11,7 +11,7 @@ public class InventoryManager : MonoBehaviour
     public static event Action<CircularDoubleLinkedList<IInteractable>> OnInventoryChange;
     public static event Action<int> OnItemSelect;
 
-    [SerializeField] public Transform equipPoint;
+    public Transform equipPoint;
     [SerializeField] private int slotsMax = 6;
 
     private ItemPickUp currentEquipped;
@@ -22,7 +22,9 @@ public class InventoryManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            Destroy(gameObject);
+            // InventoryManager vive en el Player: destruimos solo el componente duplicado.
+            enabled = false;
+            Destroy(this);
             return;
         }
         Instance = this;
@@ -53,13 +55,9 @@ public class InventoryManager : MonoBehaviour
     public bool AddItem(IInteractable item)
     {
         if (InventoryData.Count >= slotsMax)
-        {
-            Debug.Log("No hay espacio en el inventario!");
             return false;
-        }
 
         InventoryData.Add(item);
-        Debug.Log("Item agregado al slot " + InventoryData.Count);
 
         currentNode = InventoryData.tail;
         selectedSlot = InventoryData.Count - 1;
@@ -102,7 +100,7 @@ public class InventoryManager : MonoBehaviour
             if (currentEquipped != null)
             {
                 currentEquipped.OnUnequip();
-                currentEquipped.OnDrop(equipPoint.position);
+                currentEquipped.OnDrop(equipPoint != null ? equipPoint.position : transform.position);
                 currentEquipped = null;
             }
         }
@@ -190,7 +188,6 @@ public class InventoryManager : MonoBehaviour
         selectedSlot = index;
         currentNode = GetNodeAtIndex(index);
 
-        Debug.Log("Slot seleccionado: " + (selectedSlot + 1));
         OnItemSelect?.Invoke(selectedSlot);
         EquipNode(currentNode);
     }
@@ -205,7 +202,6 @@ public class InventoryManager : MonoBehaviour
         currentNode = direction > 0 ? currentNode.Prev : currentNode.Next;
 
         selectedSlot = GetIndexOfNode(currentNode);
-        Debug.Log("Slot seleccionado por scroll: " + (selectedSlot + 1));
         OnItemSelect?.Invoke(selectedSlot);
         EquipNode(currentNode);
     }
@@ -231,18 +227,27 @@ public class InventoryManager : MonoBehaviour
 
     private void EquipNode(Node<IInteractable> node)
     {
+        ItemPickUp item = node?.Value as ItemPickUp;
+
+        // Evita desequipar y volver a equipar el mismo objeto (p. ej. al reseleccionar su slot).
+        if (currentEquipped == item) return;
+
         if (currentEquipped != null)
         {
             currentEquipped.OnUnequip();
             currentEquipped = null;
         }
 
-        if (node?.Value is ItemPickUp item)
+        if (item == null) return;
+
+        if (equipPoint == null)
         {
-            currentEquipped = item;
-            currentEquipped.OnEquip(equipPoint);
-            Debug.Log("Equipado: " + item.itemData.ItemName);
+            Debug.LogWarning("[InventoryManager] Falta asignar equipPoint en el Inspector.", this);
+            return;
         }
+
+        currentEquipped = item;
+        currentEquipped.OnEquip(equipPoint);
     }
     public IInteractable GetSelectedItem()
     {

@@ -55,7 +55,14 @@ public class PlayerStats : MonoBehaviour, IDamageable
     #endregion
     private void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        if (Instance != null && Instance != this)
+        {
+            // Solo destruimos el componente duplicado: PlayerStats vive en el Player
+            // y destruir el GameObject se llevaría por delante al jugador entero.
+            enabled = false;
+            Destroy(this);
+            return;
+        }
         Instance = this;
         currentHits = 0;
     }

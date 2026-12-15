@@ -1,9 +1,15 @@
-﻿using UnityEngine;
-using Unity.Cinemachine;
+﻿using System;
 using Sirenix.OdinInspector;
+using Unity.Cinemachine;
+using UnityEngine;
 
+[DisallowMultipleComponent]
+[RequireComponent(typeof(CharacterController))]
 public class FirstPersonController : MonoBehaviour
 {
+    private const float MoveDeadzoneSqr = 0.01f;
+    private const float GroundedGravity = -2f;
+
     [TabGroup("Referencias"), Required]
     [SerializeField] private CharacterController controller;
 
@@ -13,7 +19,6 @@ public class FirstPersonController : MonoBehaviour
     [TabGroup("Movimiento"), LabelWidth(110)]
     [PropertyRange(0.1f, 20f)]
     [SerializeField] private float sprintSpeed = 10f;
-    private float baseMoveSpeed;
 
     [TabGroup("Movimiento"), LabelWidth(110)]
     [PropertyRange(0.1f, 10f)]
@@ -43,29 +48,34 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField] private float distancia = 2f;
 
     [TabGroup("Audio")]
+    [PropertyRange(0.1f, 10f)]
     [SerializeField] private float stepDistance = 2f;
 
+    private Transform cameraTransform;
     private float distanceTravelled;
+    private float horizontalSpeed;
     private Vector3 lastPosition;
+    private bool isSprinting;
 
-    private string[] footstepNames =
-    {
-    "FootStep01",
-    "FootStep02",
-    "FootStep03"
-    };
+    /// <summary>Se dispara en cada paso (distancia recorrida = stepDistance). El parámetro es la velocidad horizontal actual.</summary>
+    public event Action<float> OnFootstep;
 
-    public void Awake()
+    private void Awake()
     {
-        baseMoveSpeed = moveSpeed;
-        controller = GetComponent<CharacterController>();
+        if (controller == null)
+            controller = GetComponent<CharacterController>();
+
+        cameraTransform = characterCamera != null
+            ? characterCamera.transform
+            : (Camera.main != null ? Camera.main.transform : transform);
+
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
         lastPosition = transform.position;
     }
 
-    public void OnEnable()
+    private void OnEnable()
     {
         PlayerInputs.OnSprint += HandleSprint;
         PlayerInputs.OnMoveInputChange += HandleMove;
@@ -73,143 +83,148 @@ public class FirstPersonController : MonoBehaviour
         PlayerInputs.OnInteract += Interact;
     }
 
-    public void OnDisable()
+    private void OnDisable()
     {
+        PlayerInputs.OnSprint -= HandleSprint;
         PlayerInputs.OnMoveInputChange -= HandleMove;
         PlayerInputs.OnJump -= HandleJump;
         PlayerInputs.OnInteract -= Interact;
-        PlayerInputs.OnSprint -= HandleSprint;
+        isSprinting = false;
     }
 
-    public void Update()
+    private void Update()
     {
         isGrounded = controller.isGrounded;
         Move();
-
-        HandleFootsteps();
+        UpdateFootsteps();
     }
 
     #region Move
-    private void HandleMove(Vector2 input)
-    {
-        moveInput = input;
-    }
+    private void HandleMove(Vector2 input) => moveInput = input;
 
     public void Move()
     {
-        Vector3 cameraForwardDir = characterCamera.transform.forward;
-        cameraForwardDir.y = 0;
-        cameraForwardDir.Normalize();
+        Vector3 cameraForward = cameraTransform.forward;
+        cameraForward.y = 0f;
 
-        if (cameraForwardDir != Vector3.zero)
-            transform.rotation = Quaternion.LookRotation(cameraForwardDir);
+        if (cameraForward.sqrMagnitude > 0.0001f)
+        {
+            cameraForward.Normalize();
+            transform.rotation = Quaternion.LookRotation(cameraForward);
+        }
+        else
+        {
+            cameraForward = transform.forward;
+        }
 
-        Vector3 moveDir = (cameraForwardDir * moveInput.y + transform.right * moveInput.x) * moveSpeed;
+        float currentSpeed = MoveSpeed;
+        Vector3 horizontalVelocity = (cameraForward * moveInput.y + transform.right * moveInput.x) * currentSpeed;
 
         verticalVelocity += Physics.gravity.y * Time.deltaTime;
 
-        if (controller.isGrounded && verticalVelocity < 0)
-            verticalVelocity = -2f;
+        if (controller.isGrounded && verticalVelocity < 0f)
+            verticalVelocity = GroundedGravity;
 
-        moveDir.y = verticalVelocity;
+        controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
 
-        controller.Move(moveDir * Time.deltaTime);
+        Vector3 velocity = controller.velocity;
+        velocity.y = 0f;
+        horizontalSpeed = velocity.magnitude;
     }
     #endregion
 
-    private void HandleFootsteps()
+    #region Footsteps
+    private void UpdateFootsteps()
     {
-        if (!controller.isGrounded)
+        if (!controller.isGrounded || !IsMoving || stepDistance <= 0f)
         {
-            distanceTravelled = 0;
+            distanceTravelled = 0f;
             lastPosition = transform.position;
             return;
         }
 
-        if (moveInput == Vector2.zero)
-        {
-            distanceTravelled = 0;
-            lastPosition = transform.position;
-            return;
-        }
-
-        distanceTravelled += Vector3.Distance(transform.position,lastPosition);
-
+        Vector3 delta = transform.position - lastPosition;
+        delta.y = 0f;
+        distanceTravelled += delta.magnitude;
         lastPosition = transform.position;
 
-        if (distanceTravelled >= stepDistance)
-        {
-            int randomIndex = Random.Range(0, footstepNames.Length);
+        if (distanceTravelled < stepDistance) return;
 
-            //GameManager.Instance.musicPool.PlayAudio(footstepNames[randomIndex]);
-
-            distanceTravelled = 0;
-        }
+        // Restamos en vez de reiniciar para no perder el resto del recorrido y mantener el ritmo de los pasos.
+        distanceTravelled -= stepDistance;
+        OnFootstep?.Invoke(horizontalSpeed);
     }
+    #endregion
 
     #region Jump
     private void HandleJump()
     {
-        if (!controller.isGrounded) return;
+        if (controller == null || !controller.isGrounded) return;
         verticalVelocity = jumpForce;
     }
     #endregion
 
     #region Sprint
-    private void HandleSprint(bool isHolding)
-    {
-        if (isHolding)
-            moveSpeed = sprintSpeed;
-        else
-            moveSpeed = baseMoveSpeed;
-    }
+    private void HandleSprint(bool isHolding) => isSprinting = isHolding;
     #endregion
 
     #region Collider
     public void OnControllerColliderHit(ControllerColliderHit hit)
     {
-        Vector3 pushDir = (hit.transform.position - transform.position).normalized;
+        Rigidbody body = hit.rigidbody;
+        if (body == null || body.isKinematic || body.linearVelocity.sqrMagnitude > 0.0001f) return;
 
-        if (hit.rigidbody != null && hit.rigidbody.linearVelocity == Vector3.zero)
-            hit.rigidbody.AddForce(pushDir * pushForce, ForceMode.Impulse);
+        Vector3 pushDir = hit.transform.position - transform.position;
+        if (pushDir.sqrMagnitude < 0.0001f) return;
+
+        body.AddForce(pushDir.normalized * pushForce, ForceMode.Impulse);
     }
     #endregion
 
     #region Gizmos
     private void OnDrawGizmos()
     {
-        if (characterCamera != null)
-        {
-            // muestra la dirección de la cámara y la distancia de interacción
-            Gizmos.color = Color.red;
-            Gizmos.DrawRay(characterCamera.transform.position, characterCamera.transform.forward * distancia);
-            // muestra un punto en la distancia de interacción
-            Gizmos.color = Color.blue;
-            Gizmos.DrawSphere(characterCamera.transform.position + characterCamera.transform.forward * distancia, 0.1f);
-        }
+        if (characterCamera == null) return;
+
+        Transform cam = characterCamera.transform;
+
+        // muestra la direccion de la camara y la distancia de interaccion
+        Gizmos.color = Color.red;
+        Gizmos.DrawRay(cam.position, cam.forward * distancia);
+        // muestra un punto en la distancia de interaccion
+        Gizmos.color = Color.blue;
+        Gizmos.DrawSphere(cam.position + cam.forward * distancia, 0.1f);
     }
     #endregion
 
     #region Interact
     public void Interact()
     {
-        Ray ray = new Ray(characterCamera.transform.position, characterCamera.transform.forward);
-        if (Physics.Raycast(ray, out RaycastHit hit, distancia, Interactable))
-        {
-            IInteractable interactable = hit.collider.GetComponent<IInteractable>();
-            if (interactable != null)
-            {
-                interactable.Interact();
-            }
-        }
+        if (cameraTransform == null) return;
+
+        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        if (!Physics.Raycast(ray, out RaycastHit hit, distancia, Interactable)) return;
+
+        IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+        if (interactable != null)
+            interactable.Interact();
     }
     #endregion
 
     #region Getters
-    public float CurrentSpeed => controller.velocity.magnitude;
-    public float MoveSpeed => moveSpeed;
+    public float CurrentSpeed => controller != null ? controller.velocity.magnitude : 0f;
+    public float MoveSpeed => isSprinting ? sprintSpeed : moveSpeed;
     public float JumpForce => jumpForce;
     public float PushForce => pushForce;
     public bool IsGrounded => isGrounded;
+    public bool IsSprinting => isSprinting;
+    public Vector2 MoveInput => moveInput;
+    public float StepDistance => stepDistance;
+
+    [ShowInInspector, ReadOnly, TabGroup("Debug")]
+    public float HorizontalSpeed => horizontalSpeed;
+
+    [ShowInInspector, ReadOnly, TabGroup("Debug")]
+    public bool IsMoving => moveInput.sqrMagnitude > MoveDeadzoneSqr;
     #endregion
 }

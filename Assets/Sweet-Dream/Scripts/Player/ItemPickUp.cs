@@ -28,16 +28,28 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         // Evita agregar otra vez el item que ya tienes en la mano
         if (isEquipped || itemData == null) return;
 
+        if (InventoryManager.Instance == null) return;
+
         if (itemData.Type == ItemType.Equipment || itemData.Type == ItemType.EasterEgg)
             InventoryManager.Instance.AddItem(this);
     }
 
     public void OnEquip(Transform equipPoint)
     {
+        if (equipPoint == null) return;
+
         isEquipped = true;
-        rb.isKinematic = true;
-        coll.isTrigger = true;
-        coll.enabled = false;
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+        if (coll != null)
+        {
+            coll.isTrigger = true;
+            coll.enabled = false;
+        }
         SetProximityGlow(false);
         transform.SetParent(equipPoint);
         transform.localPosition = equipPosition;
@@ -60,9 +72,12 @@ public class ItemPickUp : MonoBehaviour, IInteractable
     public void OnDrop(Vector3 dropPosition)
     {
         isEquipped = false;
-        rb.isKinematic = false;
-        coll.isTrigger = false;
-        coll.enabled = true;
+        if (rb != null) rb.isKinematic = false;
+        if (coll != null)
+        {
+            coll.isTrigger = false;
+            coll.enabled = true;
+        }
         SetProximityGlow(true);
         transform.SetParent(null);
         transform.position = dropPosition;

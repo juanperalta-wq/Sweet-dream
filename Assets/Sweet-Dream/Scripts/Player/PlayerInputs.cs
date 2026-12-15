@@ -2,10 +2,13 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class PlayerInputs : MonoBehaviour
+/// <summary>
+/// Traduce las acciones del InputSystem_Actions a eventos estáticos que consumen
+/// los sistemas del jugador (controlador, inventario, linterna, cámara...).
+/// La cámara (Look) la lee Cinemachine directamente desde el InputAction.
+/// </summary>
+public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
 {
-    public InputSystem_Actions inputs;
-
     public static event Action<Vector2> OnMoveInputChange;
     public static event Action OnJump;
     public static event Action OnFlashlight;
@@ -18,78 +21,125 @@ public class PlayerInputs : MonoBehaviour
     public static event Action OnRemoveItem;
     public static event Action OnSortInventory;
 
-    private Action<InputAction.CallbackContext>[] slotHandlers;
-    private InputAction[] slotActions;
+    private InputSystem_Actions inputs;
+
+    public InputSystem_Actions Actions => inputs;
 
     private void Awake()
     {
-        inputs = new();
-        var p = inputs.Player;
-        slotActions = new[] { p.Slot1, p.Slot2, p.Slot3, p.Slot4, p.Slot5, p.Slot6 };
-        slotHandlers = new Action<InputAction.CallbackContext>[slotActions.Length];
-        for (int i = 0; i < slotHandlers.Length; i++)
-        {
-            int slot = i;
-            slotHandlers[i] = _ => OnSlotSelect?.Invoke(slot);
-        }
+        inputs = new InputSystem_Actions();
     }
 
     private void OnEnable()
     {
-        for (int i = 0; i < slotActions.Length; i++)
-            slotActions[i].performed += slotHandlers[i];
+        if (inputs == null)
+            inputs = new InputSystem_Actions();
 
-        var p = inputs.Player;
-        p.RemoveItem.performed += HandleRemoveItem;
-        p.SlotScroll.performed += HandleSlotScroll;
-        p.Move.performed += HandleMove;
-        p.Move.canceled += HandleMove;
-        p.Jump.performed += HandleJump;
-        p.Interact.performed += HandleInteract;
-        p.Sprint.started += HandleSprintStarted;
-        p.Sprint.canceled += HandleSprintCanceled;
-        p.Inventory.performed += HandleInventory;
-        p.Flashlight.performed += HandleFlashlight;
-        p.Photo.performed += HandlePhoto;
-        p.SortInventory.performed += HandleSortInventory;
-
+        inputs.Player.AddCallbacks(this);
         inputs.Enable();
     }
 
     private void OnDisable()
     {
-        // Primero se desactiva: asi Move y Sprint envian canceled y el player no se queda caminando
+        if (inputs == null) return;
+
+        // Primero se desactiva: así Move y Sprint dejan de dispararse y el player no se queda caminando.
         inputs.Disable();
-
-        for (int i = 0; i < slotActions.Length; i++)
-            slotActions[i].performed -= slotHandlers[i];
-
-        var p = inputs.Player;
-        p.RemoveItem.performed -= HandleRemoveItem;
-        p.SlotScroll.performed -= HandleSlotScroll;
-        p.Move.performed -= HandleMove;
-        p.Move.canceled -= HandleMove;
-        p.Jump.performed -= HandleJump;
-        p.Interact.performed -= HandleInteract;
-        p.Sprint.started -= HandleSprintStarted;
-        p.Sprint.canceled -= HandleSprintCanceled;
-        p.Inventory.performed -= HandleInventory;
-        p.Flashlight.performed -= HandleFlashlight;
-        p.Photo.performed -= HandlePhoto;
-        p.SortInventory.performed -= HandleSortInventory;
+        inputs.Player.RemoveCallbacks(this);
     }
 
-    private void OnDestroy() => inputs.Dispose();
+    private void OnDestroy()
+    {
+        inputs?.Dispose();
+        inputs = null;
+    }
 
-    private void HandleMove(InputAction.CallbackContext ctx) => OnMoveInputChange?.Invoke(ctx.ReadValue<Vector2>());
-    private void HandleJump(InputAction.CallbackContext ctx) => OnJump?.Invoke();
-    private void HandleInteract(InputAction.CallbackContext ctx) => OnInteract?.Invoke();
-    private void HandleSprintStarted(InputAction.CallbackContext ctx) => OnSprint?.Invoke(true);
-    private void HandleSprintCanceled(InputAction.CallbackContext ctx) => OnSprint?.Invoke(false);
-    private void HandleInventory(InputAction.CallbackContext ctx) => OnInventory?.Invoke();
-    private void HandleFlashlight(InputAction.CallbackContext ctx) => OnFlashlight?.Invoke();
-    private void HandlePhoto(InputAction.CallbackContext ctx) => OnTakePhoto?.Invoke();
-    private void HandleRemoveItem(InputAction.CallbackContext ctx) => OnRemoveItem?.Invoke();
-    private void HandleSlotScroll(InputAction.CallbackContext ctx) => OnSlotScroll?.Invoke(ctx.ReadValue<Vector2>().y);
-    private void HandleSortInventory(InputAction.CallbackContext ctx) => OnSortInventory?.Invoke();
+    #region Callbacks IPlayerActions
+    // Implementación explícita de la interfaz para no chocar con los nombres de los eventos estáticos.
+    void InputSystem_Actions.IPlayerActions.OnMove(InputAction.CallbackContext context)
+    {
+        if (IsValuePhase(context.phase))
+            OnMoveInputChange?.Invoke(context.ReadValue<Vector2>());
+    }
+
+    public void OnLook(InputAction.CallbackContext context) { }        // La usa CinemachineInputAxisController
+    public void OnAttack(InputAction.CallbackContext context) { }      // Sin uso por ahora
+    public void OnCrouch(InputAction.CallbackContext context) { }      // Sin uso por ahora
+    public void OnPrevious(InputAction.CallbackContext context) { }    // Sin uso por ahora
+    public void OnNext(InputAction.CallbackContext context) { }        // Sin uso por ahora
+    public void OnAim(InputAction.CallbackContext context) { }         // Sin uso por ahora
+
+    void InputSystem_Actions.IPlayerActions.OnInteract(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnInteract?.Invoke();
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnJump(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnJump?.Invoke();
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnFlashlight(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnFlashlight?.Invoke();
+    }
+
+    public void OnPhoto(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnTakePhoto?.Invoke();
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnInventory(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnInventory?.Invoke();
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnSprint(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Started)
+            OnSprint?.Invoke(true);
+        else if (context.phase == InputActionPhase.Canceled)
+            OnSprint?.Invoke(false);
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnSlotScroll(InputAction.CallbackContext context)
+    {
+        if (IsValuePhase(context.phase))
+            OnSlotScroll?.Invoke(context.ReadValue<Vector2>().y);
+    }
+
+    public void OnSlot1(InputAction.CallbackContext context) => InvokeSlot(context, 0);
+    public void OnSlot2(InputAction.CallbackContext context) => InvokeSlot(context, 1);
+    public void OnSlot3(InputAction.CallbackContext context) => InvokeSlot(context, 2);
+    public void OnSlot4(InputAction.CallbackContext context) => InvokeSlot(context, 3);
+    public void OnSlot5(InputAction.CallbackContext context) => InvokeSlot(context, 4);
+    public void OnSlot6(InputAction.CallbackContext context) => InvokeSlot(context, 5);
+
+    void InputSystem_Actions.IPlayerActions.OnRemoveItem(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnRemoveItem?.Invoke();
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnSortInventory(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnSortInventory?.Invoke();
+    }
+    #endregion
+
+    // Las acciones Value (Move, SlotScroll) disparan performed al cambiar y canceled al soltarse.
+    private static bool IsValuePhase(InputActionPhase phase)
+        => phase == InputActionPhase.Performed || phase == InputActionPhase.Canceled;
+
+    private static void InvokeSlot(InputAction.CallbackContext context, int slot)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnSlotSelect?.Invoke(slot);
+    }
 }
