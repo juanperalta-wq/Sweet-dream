@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Pared_Vieja
-  m_Shader: {fileID: -6465566751694194690, guid: 83ccb8c38bca4bd4b8bbcdf89b7a430a, type: 3}
+  m_Name: Shader Graphs_Wall_Factory_Corregido
+  m_Shader: {fileID: -6465566751694194690, guid: 85cdc55939115ca41a0eaf75d6bec1c7, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,24 +24,28 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _AOMap:
-        m_Texture: {fileID: 2800000, guid: 56cd31ef55e2375458fc002b276e936f, type: 3}
+    - _AO_Map:
+        m_Texture: {fileID: 2800000, guid: 508a48aeb290cad42a4a859ba0307a6d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _Albedo:
-        m_Texture: {fileID: 2800000, guid: 0169095c823a870498046c68a2984b94, type: 3}
+    - _Base_Map:
+        m_Texture: {fileID: 2800000, guid: ba302d90b99bcfd47a8714bf0ead0f06, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _HeightMap:
-        m_Texture: {fileID: 2800000, guid: 3393ba10ef64f654795ecefa52186811, type: 3}
+    - _Height_Map:
+        m_Texture: {fileID: 2800000, guid: f390e6f2cb5d9c3468419b4ae2eb52ab, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: 11fddc33cce91f94582ada94556615b0, type: 3}
+    - _Normal_Map:
+        m_Texture: {fileID: 2800000, guid: 553003d07dab7044b902e806e14a6323, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _SmoothMap:
-        m_Texture: {fileID: 2800000, guid: de4e4b45b9212b64fbc28c563fad55ed, type: 3}
+    - _Smoothness_Map:
+        m_Texture: {fileID: 2800000, guid: f41c8086a32e033468e6a5fbe54b3a82, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wetness_Mask:
+        m_Texture: {fileID: 2800000, guid: f41c8086a32e033468e6a5fbe54b3a82, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
@@ -58,24 +62,25 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AOStrength: 1
-    - _Damp: 0.7
-    - _Dirt: 0.6
-    - _FloorY: 0
-    - _NormalStrength: 1
-    - _Parallax: 0.02
+    - _Anti_Tiling_Amount: 1
+    - _Anti_Tiling_Scale: 0.5
+    - _Grunge_Amount: 0.5
+    - _Grunge_Contrast: 2
+    - _Grunge_Scale: 3
+    - _Normal_Strength: 1
     - _QueueControl: 0
     - _QueueOffset: 0
-    - _SmoothMax: 0.55
-    - _SmoothMin: 0.1
-    - _Streaks: 0.6
-    - _Tiling: 1
-    - _Wear: 0.6
+    - _Random_UV_Offset: 0.37
+    - _Wetness_Amount: 0.4
+    - _Wetness_Darkening: 0.65
+    - _Wetness_Smoothness: 0.85
     m_Colors:
-    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _Grunge_Color: {r: 0.18823525, g: 0.16862747, b: 0.14509797, a: 1}
+    - _Offset: {r: 0, g: 0, b: 0, a: 0}
+    - _Tiling: {r: 1, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &1974442536566867754
+--- !u!114 &8206485537763705361
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}

@@ -33,37 +33,6 @@ Transform:
   - {fileID: 2853783052272067029}
   m_Father: {fileID: 4843592420936459613}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2540053856228979708
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 5606932202641507717}
-  m_Layer: 0
-  m_Name: Feed
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &5606932202641507717
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2540053856228979708}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -1.01, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4843592420936459613}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2930035413044032491
 GameObject:
   m_ObjectHideFlags: 0
@@ -105,7 +74,6 @@ Transform:
   m_Children:
   - {fileID: 3406388507323091669}
   - {fileID: 1219519298299880731}
-  - {fileID: 5606932202641507717}
   - {fileID: 7326284378318129294}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -124,7 +92,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2930035413044032491}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -482,7 +450,7 @@ MonoBehaviour:
         Label: Vignette URP
         OriginalLabel: Vignette URP
         ChannelMode: 0
-        Channel: 0
+        Channel: 1
         MMChannelDefinition: {fileID: 0}
         Chance: 100
         Timing:
@@ -758,7 +726,7 @@ MonoBehaviour:
         Label: Chromatic Aberration URP
         OriginalLabel: Chromatic Aberration URP
         ChannelMode: 0
-        Channel: 0
+        Channel: 1
         MMChannelDefinition: {fileID: 0}
         Chance: 100
         Timing:
@@ -950,7 +918,7 @@ MonoBehaviour:
         Label: Lens Distortion URP
         OriginalLabel: Lens Distortion URP
         ChannelMode: 0
-        Channel: 0
+        Channel: 1
         MMChannelDefinition: {fileID: 0}
         Chance: 100
         Timing:
@@ -1126,7 +1094,7 @@ MonoBehaviour:
         Label: Film Grain URP
         OriginalLabel: Film Grain URP
         ChannelMode: 0
-        Channel: 0
+        Channel: 1
         MMChannelDefinition: {fileID: 0}
         Chance: 100
         Timing:
@@ -1245,6 +1213,7 @@ GameObject:
   - component: {fileID: 9113853369618758901}
   - component: {fileID: 7705194765980887867}
   - component: {fileID: 9143565873843297098}
+  - component: {fileID: 8998071282295815483}
   m_Layer: 0
   m_Name: PostProccessingVolumeDamage
   m_TagString: Untagged
@@ -1280,10 +1249,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
   m_IsGlobal: 1
-  priority: 0
+  priority: 10
   blendDistance: 0
-  weight: 1
-  sharedProfile: {fileID: 11400000, guid: 5afbe2e1bd8efde4e9a0352f29723dfd, type: 2}
+  weight: 0
+  sharedProfile: {fileID: 11400000, guid: fa3be4677a062f944820b87b994b94a4, type: 2}
 --- !u!114 &7752602927669389735
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1297,7 +1266,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: MoreMountains.Tools::MoreMountains.FeedbacksForThirdParty.MMChromaticAberrationShaker_URP
   ChannelMode: 0
-  Channel: 0
+  Channel: 1
   MMChannelDefinition: {fileID: 0}
   ShakeDuration: 0.2
   PlayOnAwake: 0
@@ -1358,7 +1327,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: MoreMountains.Tools::MoreMountains.FeedbacksForThirdParty.MMLensDistortionShaker_URP
   ChannelMode: 0
-  Channel: 0
+  Channel: 1
   MMChannelDefinition: {fileID: 0}
   ShakeDuration: 0.3
   PlayOnAwake: 0
@@ -1482,7 +1451,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: MoreMountains.Tools::MoreMountains.FeedbacksForThirdParty.MMVignetteShaker_URP
   ChannelMode: 0
-  Channel: 0
+  Channel: 1
   MMChannelDefinition: {fileID: 0}
   ShakeDuration: 0.5
   PlayOnAwake: 0
@@ -1589,7 +1558,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: MoreMountains.Tools::MoreMountains.FeedbacksForThirdParty.MMFilmGrainShaker_URP
   ChannelMode: 0
-  Channel: 0
+  Channel: 1
   MMChannelDefinition: {fileID: 0}
   ShakeDuration: 0.2
   PlayOnAwake: 0
@@ -1637,6 +1606,20 @@ MonoBehaviour:
     m_RotationOrder: 4
   RemapIntensityZero: 0
   RemapIntensityOne: 1
+--- !u!114 &8998071282295815483
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4096424912845286029}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b2b4dded91d9434da5036ae512c1ce6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageVolumeWeight
+  damageFeedback: {fileID: 1446207735925367902}
+  fadeOutSpeed: 4
 --- !u!1 &4301171697810142809
 GameObject:
   m_ObjectHideFlags: 0
@@ -1686,7 +1669,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4301171697810142809}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2391,7 +2374,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 4523b7e94e37a7242b5c4e7c975ba091, type: 2}
+  sharedProfile: {fileID: 11400000, guid: ab02e184ecc738c4c8c5b7e7f87448bd, type: 2}
 --- !u!114 &6535942011083555176
 MonoBehaviour:
   m_ObjectHideFlags: 0
