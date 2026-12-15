@@ -59,12 +59,16 @@ namespace SweetDream.AdvancedProBuilder
             return face;
         }
 
-        internal void Finish()
+        internal void Finish(Action<IReadOnlyList<Vertex>> preserveChannels=null)
         {
             mesh.SetVertices(vertices);
             mesh.faces=faces;
             mesh.sharedVertices=shared.Select(v=>new SharedVertex(v)).ToArray();
-            MeshValidation.RemoveUnusedVertices(mesh);
+            var removed=preserveChannels!=null?new List<int>():null;
+            MeshValidation.RemoveUnusedVertices(mesh,removed);
+            if(preserveChannels==null)return;
+            var removedSet=removed.ToHashSet();
+            preserveChannels(vertices.Where((_,i)=>!removedSet.Contains(i)).ToArray());
         }
 
         internal int[] Boundary(params Face[] selected)
@@ -100,16 +104,25 @@ namespace SweetDream.AdvancedProBuilder
             var normal=Normal(p);
             Require(normal!=Vector3.zero && p.All(v=>Mathf.Abs(Vector3.Dot(v-p[0],normal))<Epsilon*4),
                 "La cara resultante debe ser plana.");
-            var remaining=Enumerable.Range(0,p.Length).ToList();
-            var result=new List<int>((p.Length-2)*3);
             float Cross(Vector3 a,Vector3 b)=>Vector3.Dot(Vector3.Cross(a,b),normal);
+            const float areaTolerance=1e-7f;
+            var outline=Enumerable.Range(0,p.Length).Where(i=>
+            {
+                var incoming=p[i]-p[(i+p.Length-1)%p.Length];
+                var outgoing=p[(i+1)%p.Length]-p[i];
+                float chord=(incoming+outgoing).magnitude;
+                return Mathf.Abs(Cross(incoming,outgoing))>Epsilon*chord||Vector3.Dot(incoming,outgoing)<=0;
+            }).ToArray();
+            Require(outline.Length>=3,"El contorno no tiene área suficiente.");
+            var remaining=outline.ToList();
+            var result=new List<int>((p.Length-2)*3);
             while(remaining.Count>3)
             {
                 bool found=false;
                 for(int i=0;i<remaining.Count;i++)
                 {
                     int a=remaining[(i+remaining.Count-1)%remaining.Count],b=remaining[i],c=remaining[(i+1)%remaining.Count];
-                    if(Cross(p[b]-p[a],p[c]-p[b])<=1e-8f)continue;
+                    if(Cross(p[b]-p[a],p[c]-p[b])<=areaTolerance)continue;
                     if(remaining.Any(j=>j!=a&&j!=b&&j!=c&&
                         Cross(p[b]-p[a],p[j]-p[a])>=-1e-8f&&Cross(p[c]-p[b],p[j]-p[b])>=-1e-8f&&Cross(p[a]-p[c],p[j]-p[c])>=-1e-8f))
                         continue;
@@ -120,7 +133,34 @@ namespace SweetDream.AdvancedProBuilder
                 }
                 Require(found,"El contorno se cruza o no puede triangularse.");
             }
+            Require(Cross(p[remaining[1]]-p[remaining[0]],p[remaining[2]]-p[remaining[0]])>areaTolerance,
+                "El contorno generaría un triángulo de área cero.");
             result.AddRange(remaining);
+
+            // Subdivide boundary triangles after triangulating the corner outline.
+            // This retains stitched edge vertices without leaving a collinear ear.
+            for(int i=0;i<outline.Length;i++)
+            {
+                int a=outline[i],b=outline[(i+1)%outline.Length];
+                if((a+1)%p.Length==b)continue;
+                int triangle=-1,opposite=-1;
+                for(int t=0;t<result.Count&&triangle<0;t+=3)
+                    for(int side=0;side<3;side++)
+                    {
+                        if(result[t+side]!=a||result[t+(side+1)%3]!=b)continue;
+                        triangle=t;opposite=result[t+(side+2)%3];
+                        break;
+                    }
+                Require(triangle>=0,"No se pudo coser el borde de la cara.");
+                result.RemoveRange(triangle,3);
+                for(int from=a;from!=b;from=(from+1)%p.Length)
+                {
+                    int to=(from+1)%p.Length;
+                    Require(Cross(p[to]-p[from],p[opposite]-p[from])>areaTolerance,
+                        "Un segmento del borde generaría un triángulo de área cero.");
+                    result.Add(from);result.Add(to);result.Add(opposite);
+                }
+            }
             return result.ToArray();
         }
     }

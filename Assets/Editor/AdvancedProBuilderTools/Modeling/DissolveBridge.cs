@@ -9,7 +9,7 @@ namespace SweetDream.AdvancedProBuilder
 {
     internal static class DissolveBridge
     {
-        internal static void Dissolve(Draft draft,bool vertices)
+        internal static void Dissolve(Draft draft,bool vertices,bool autoAlignUV=false)
         {
             var mesh=draft.mesh;
             var selected=SelectedEdges(mesh);
@@ -19,6 +19,8 @@ namespace SweetDream.AdvancedProBuilder
             Require(selectedKeys.All(k=>incident.TryGetValue(k,out var sides)&&sides.Count==2),
                 "Remove requiere aristas internas compartidas por dos caras.");
             var candidates=selected.SelectMany(e=>new[]{mesh.positions[e.a],mesh.positions[e.b]}).ToArray();
+            var localPositions=mesh.positions.Select((position,index)=>(position,index))
+                .GroupBy(v=>v.position).ToDictionary(g=>g.Key,g=>draft.target.positions[g.First().index]);
             var graph=new Dictionary<Face,List<Face>>();
             foreach(var key in selectedKeys)
             {
@@ -40,6 +42,7 @@ namespace SweetDream.AdvancedProBuilder
                 }
                 sets.Add(component.ToArray());
             }
+            int adjusted=0;
             foreach(var set in sets)
             {
                 var patch=new PolygonPatch(mesh);patch.Boundary(set);
@@ -47,15 +50,13 @@ namespace SweetDream.AdvancedProBuilder
                 Require(set.All(f=>f.submeshIndex==set[0].submeshIndex&&f.smoothingGroup==set[0].smoothingGroup&&
                     Vector3.Dot(normal,Normal(mesh,f))>.999f&&f.distinctIndexes.All(i=>Mathf.Abs(Vector3.Dot(mesh.positions[i]-p,normal))<Epsilon)),
                     "Remove requiere caras coplanares con el mismo material y suavizado.");
-                var map=Lookup(mesh);
-                var uv=mesh.GetVertices();
-                Require(set.SelectMany(f=>f.distinctIndexes).GroupBy(i=>map[i])
-                    .All(g=>g.All(i=>(uv[i].uv0-uv[g.First()].uv0).sqrMagnitude<1e-8f)),
-                    "La arista es una costura UV. Conserva la arista o unifica sus UV antes de disolverla.");
+                adjusted+=DissolveUvAlignment.Align(mesh,set,Lookup(mesh),autoAlignUV);
                 MergeElements.Merge(mesh,set);
             }
             if(vertices)
                 RemoveCollinear(mesh,candidates);
+            draft.exactLocalPositions=mesh.positions.Select(p=>(Vector3?)localPositions[p]).ToArray();
+            if(adjusted>0)draft.notice=$"Alineación automática de UV en {adjusted} {(adjusted==1?"cara":"caras")}.";
             mesh.SetSelectedEdges(System.Array.Empty<Edge>());
         }
 

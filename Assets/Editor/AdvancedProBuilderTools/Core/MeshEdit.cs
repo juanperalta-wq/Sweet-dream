@@ -27,6 +27,9 @@ namespace SweetDream.AdvancedProBuilder
             internal readonly Vector3 origin;
             internal readonly Material[] materials;
             internal bool replaceCollider;
+            internal string notice;
+            internal List<Vector4> secondaryUV;
+            internal Vector3?[] exactLocalPositions;
             internal HashSet<(Vector3Int,Vector3Int)> beforeKeys;
             internal (Vector3 a,Vector3 b)[] before;
             internal Vector3 World(Vector3 point) => origin + point;
@@ -60,7 +63,7 @@ namespace SweetDream.AdvancedProBuilder
                     mesh.SetVertices(vertices);
                     // Keep baked source UVs. Newly created faces use the package's unwrap.
                     foreach(var f in mesh.faces) f.manualUV = true;
-                    mesh.ToMesh();
+                    CompileWithMaterials(mesh);
                     if(vertices[0].HasArrays(MeshArrays.Texture1))
                         mesh.SetUVs(1,vertices.Select(v=>(Vector4)v.uv2).ToList());
                     if (source.GetSelectedFaces().Length > 0)
@@ -94,16 +97,19 @@ namespace SweetDream.AdvancedProBuilder
                     Require(!body || body.isKinematic,"Una abertura requiere un collider cóncavo. Usa una pared estática o cinemática.");
                 }
                 var retainedUV2 = mesh.GetVertices();
-                mesh.ToMesh();
+                CompileWithMaterials(mesh);
                 mesh.Refresh();
-                if (retainedUV2[0].HasArrays(MeshArrays.Texture1))
+                if (secondaryUV != null)
+                    mesh.SetUVs(1,secondaryUV);
+                else if (retainedUV2[0].HasArrays(MeshArrays.Texture1))
                     mesh.SetUVs(1,retainedUV2.Select(v=>(Vector4)v.uv2).ToList());
             }
 
             internal void Publish()
             {
                 var vertices = mesh.GetVertices();
-                foreach (var v in vertices) v.position = inverse.MultiplyVector(v.position);
+                for(int i=0;i<vertices.Length;i++)
+                    vertices[i].position=exactLocalPositions?[i] ?? inverse.MultiplyVector(vertices[i].position);
                 var filter = target.GetComponent<MeshFilter>();
                 var renderer = target.GetComponent<MeshRenderer>();
                 // A prefab, duplicated ProBuilder object or other filter may share this compiled mesh.
@@ -114,20 +120,19 @@ namespace SweetDream.AdvancedProBuilder
                     target.MakeUnique();
                     Undo.RegisterCreatedObjectUndo(filter.sharedMesh,"Advanced ProBuilder Tools");
                 }
-                target.CopyFrom(mesh);
-                target.SetVertices(vertices);
-                int[] slots = target.faces.Select(f=>f.submeshIndex).ToArray();
-                renderer.sharedMaterials = materials;
-                target.ToMesh();
-                var compiled = filter.sharedMesh;
-                if (!renderer.sharedMaterials.SequenceEqual(materials))
+                var draftMesh=mesh.GetComponent<MeshFilter>().sharedMesh;
+                var lightmapUVs=draftMesh.uv2;
+                if(lightmapUVs.Length>0 && filter.sharedMesh.vertexCount!=draftMesh.vertexCount)
                 {
-                    renderer.sharedMaterials = materials;
-                    compiled.subMeshCount = materials.Length;
-                    for (int i=0;i<slots.Length;i++) target.faces[i].submeshIndex=slots[i];
-                    for (int i=0;i<materials.Length;i++)
-                        compiled.SetTriangles(target.faces.Where(f=>f.submeshIndex==i).SelectMany(f=>f.indexes).ToArray(),i,false);
+                    // CopyFrom assigns UV2 before the destination has its new vertex count.
+                    // Publish the saved UV2 below, after compiling the new mesh.
+                    draftMesh.uv2=null;
+                    try { target.CopyFrom(mesh); }
+                    finally { draftMesh.uv2=lightmapUVs; }
                 }
+                else target.CopyFrom(mesh);
+                target.SetVertices(vertices);
+                var compiled=CompileWithMaterials(target);
                 if(vertices[0].HasArrays(MeshArrays.Texture0)) compiled.uv=vertices.Select(v=>v.uv0).ToArray();
                 if(vertices[0].HasArrays(MeshArrays.Texture1)) compiled.uv2=vertices.Select(v=>v.uv2).ToArray();
                 if(vertices[0].HasArrays(MeshArrays.Texture2)) compiled.SetUVs(2,vertices.Select(v=>v.uv3).ToList());
@@ -162,6 +167,22 @@ namespace SweetDream.AdvancedProBuilder
                 UnityEditor.EditorUtility.SetDirty(target);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(target);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+
+            private Mesh CompileWithMaterials(ProBuilderMesh source)
+            {
+                var renderer=source.GetComponent<MeshRenderer>();
+                int[] slots=source.faces.Select(f=>f.submeshIndex).ToArray();
+                renderer.sharedMaterials=materials;
+                source.ToMesh();
+                var compiled=source.GetComponent<MeshFilter>().sharedMesh;
+                if(renderer.sharedMaterials.SequenceEqual(materials))return compiled;
+                renderer.sharedMaterials=materials;
+                compiled.subMeshCount=materials.Length;
+                for(int i=0;i<slots.Length;i++)source.faces[i].submeshIndex=slots[i];
+                for(int i=0;i<materials.Length;i++)
+                    compiled.SetTriangles(source.faces.Where(f=>f.submeshIndex==i).SelectMany(f=>f.indexes).ToArray(),i,false);
+                return compiled;
             }
 
             private Bounds beforeBounds => targetBounds ?? BoundsBefore();

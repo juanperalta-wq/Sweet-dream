@@ -71,20 +71,20 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _TilesPerTexture: 4
-    - _JointDirt: 0.7
-    - _TileVariation: 0.66
-    - _Wetness: 0.54
     - _AOStrength: 0.8
     - _Dirt: 0.48
+    - _JointDirt: 0.7
     - _NormalStrength: 0.72
     - _Parallax: 0.014
     - _QueueControl: 0
     - _QueueOffset: 0
     - _SmoothMax: 0.95
     - _SmoothMin: 0.16
+    - _TileVariation: 0.66
+    - _TilesPerTexture: 4
     - _Tiling: 1
     - _Wear: 0.45
+    - _Wetness: 0.54
     m_Colors:
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

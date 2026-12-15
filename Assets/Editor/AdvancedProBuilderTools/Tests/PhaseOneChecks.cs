@@ -53,6 +53,7 @@ namespace SweetDream.AdvancedProBuilder
                 }
                 Validate(bevel);
                 Check(Incidence(bevel).Values.All(e=>e.Count==2),"Chamfer: sólido cerrado");
+                Check(ChamferPreservesSeparateSeams(),"Chamfer: conserva dos uniones coincidentes pero independientes");
                 if(materialA&&materialB)
                     Check(bevel.GetComponent<MeshRenderer>().sharedMaterials.SequenceEqual(new[]{materialA,materialB})&&
                         bevel.faces.Select(f=>f.submeshIndex).Distinct().Count()==2,"Chamfer: materiales conservados");
@@ -103,6 +104,7 @@ namespace SweetDream.AdvancedProBuilder
 
                 Wall(false,new Vector3(12,1.5f,7));
                 Wall(true,new Vector3(16,1.5f,7));
+                Check(OpeningFromSelectedFace(),"Through Opening: recorta una pared editada al llegar a la cara opuesta");
 
                 Check(typeof(SweetDream.ProBuilderExtensions.AdvancedConnectEdges).GetMethods(
                         System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)
@@ -153,6 +155,78 @@ namespace SweetDream.AdvancedProBuilder
                 Check(!collider.Raycast(ray,out _,2)&&collider.Raycast(flank,out _,2)&&Incidence(wall).Values.All(x=>x.Count==2),
                     window?"Ventana: vano pasante con marco estructural y collider":"Puerta: vano pasante desde el suelo y collider");
             }
+        }
+
+        private static bool OpeningFromSelectedFace()
+        {
+            var wall=Cube("Selected face opening regression",new Vector3(3,3,.30f),new Vector3(20,0,0));
+            try
+            {
+                wall.gameObject.AddComponent<BoxCollider>().size=new Vector3(3,3,.30f);
+                wall.SetSelectedFaces(new[]{wall.faces.OrderByDescending(f=>Vector3.Dot(Normal(wall,f),Vector3.forward)).First()});
+                using(var inset=Build(wall,d=>ExtrudeInset.Inset(d,.6f,true,true)))
+                    Apply(inset,"Test Opening Profile");
+                int count=wall.faceCount;
+                bool blockedAtShortTravel=false;
+                using(var opening=Build(wall,d=>
+                {
+                    var cutter=new FaceOpening(d);
+                    blockedAtShortTravel=!cutter.TryCut(Vector3.back*.15f,0,false);
+                    Require(cutter.TryCut(Vector3.back*.31f,0,true),"La apertura no llegó a la cara opuesta.");
+                }))
+                {
+                    Require(wall.faceCount==count,"La vista previa modificó el original.");
+                    Apply(opening,"Test Open Selected Face");
+                }
+                Physics.SyncTransforms();
+                var collider=wall.GetComponent<MeshCollider>();
+                var ray=new Ray(wall.transform.position+Vector3.forward,Vector3.back);
+                var flank=new Ray(ray.origin+Vector3.right*1.2f,ray.direction);
+                return blockedAtShortTravel&&collider&&!collider.Raycast(ray,out _,2)&&collider.Raycast(flank,out _,2)&&
+                    Incidence(wall).Values.All(edges=>edges.Count==2);
+            }
+            finally{UnityEngine.Object.DestroyImmediate(wall.gameObject);}
+        }
+
+        private static bool ChamferPreservesSeparateSeams()
+        {
+            var mesh=Cube("Chamfer seam regression",Vector3.one*2,Vector3.zero);
+            try
+            {
+                var vertices=mesh.GetVertices().ToList();
+                var faces=mesh.faces.ToList();
+                var groups=mesh.sharedVertices.ToList();
+                var a=new Vector3(6,0,0);
+                var b=new Vector3(6,2,0);
+                foreach(bool first in new[]{true,false})
+                {
+                    int start=vertices.Count;
+                    Vector3 tangent=first?Vector3.right:Vector3.forward;
+                    vertices.AddRange(new[]{a,b,a+tangent,a,b,b-tangent}.Select(p=>
+                        new Vertex(vertices[0]){position=p}));
+                    faces.Add(new Face(new[]{start,start+1,start+2}));
+                    faces.Add(new Face(new[]{start+4,start+3,start+5}));
+                    groups.Add(new SharedVertex(new[]{start,start+3}));
+                    groups.Add(new SharedVertex(new[]{start+1,start+4}));
+                    groups.Add(new SharedVertex(new[]{start+2}));
+                    groups.Add(new SharedVertex(new[]{start+5}));
+                }
+                mesh.SetVertices(vertices);
+                mesh.faces=faces;
+                mesh.sharedVertices=groups;
+                mesh.ToMesh();mesh.Refresh();
+                mesh.SetSelectedEdges(new[]{mesh.faces[0].edges[0]});
+                using var draft=Build(mesh,d=>Chamfer.Apply(d,.15f,1,.75f,Chamfer.Profile.Round,true,Chamfer.Miter.Planar));
+                var coincident=Incidence(draft.mesh).Values.Where(f=>
+                {
+                    var e=f[0].edge;
+                    var p=draft.mesh.positions[e.a];var q=draft.mesh.positions[e.b];
+                    return p==a&&q==b||p==b&&q==a;
+                }).ToArray();
+                return coincident.Length==2&&coincident.All(f=>f.Count==2)&&
+                    Incidence(mesh).Values.Count(f=>f.Count==1)==Incidence(draft.mesh).Values.Count(f=>f.Count==1);
+            }
+            finally{UnityEngine.Object.DestroyImmediate(mesh.gameObject);}
         }
 
         private static ProBuilderMesh Cube(string name,Vector3 size,Vector3 place)
