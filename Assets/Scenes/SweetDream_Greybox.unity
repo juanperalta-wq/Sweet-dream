@@ -6890,7 +6890,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &389644981
 Transform:
   m_ObjectHideFlags: 0
@@ -8582,7 +8582,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!108 &451277257
 Light:
   m_ObjectHideFlags: 0
@@ -29859,6 +29859,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -621549142042184203, guid: f5617fac33cb5424aa79f2f44056b600, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3e47142f5278a204ea44a4332b3db5e2, type: 2}
     - target: {fileID: 919132149155446097, guid: f5617fac33cb5424aa79f2f44056b600, type: 3}
       propertyPath: m_Name
       value: Equip_Linterna
