@@ -3,7 +3,12 @@ guid: f5617fac33cb5424aa79f2f44056b600
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Piel _ Brazos FPS
+    second: {fileID: 2100000, guid: 76d42ffdf1c434c4daa98e2e2b97426b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

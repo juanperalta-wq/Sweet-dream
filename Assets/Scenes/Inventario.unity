@@ -632,7 +632,8 @@ PrefabInstance:
       propertyPath: Channel
       value: 1
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 5389139017758160184, guid: 44a6acfb78ed91f44b48e89c545468ff, type: 3}
     m_RemovedGameObjects:
     - {fileID: 2540053856228979708, guid: 44a6acfb78ed91f44b48e89c545468ff, type: 3}
     m_AddedGameObjects: []
