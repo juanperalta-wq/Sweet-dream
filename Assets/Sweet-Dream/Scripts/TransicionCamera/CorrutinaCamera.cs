@@ -24,6 +24,6 @@ public class CorrutinaCamera : MonoBehaviour
         }
 
         Debug.Log("Cargando escena");
-        SceneManager.LoadScene("scene_Home");
+        SceneManager.LoadScene("neighborhood");
     }
 }
