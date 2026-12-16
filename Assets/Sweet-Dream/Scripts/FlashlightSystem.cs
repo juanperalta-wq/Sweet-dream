@@ -10,6 +10,9 @@ public class FlashlightSystem : MonoBehaviour
     [Required]
     [SerializeField] private Light flashlight;
 
+    [TabGroup("Light")]
+    [SerializeField] private bool attachLightToPickup;
+
     [TabGroup("Camera")]
     [Required]
     [SerializeField] private Camera playerCamera;
@@ -43,7 +46,18 @@ public class FlashlightSystem : MonoBehaviour
     private void Awake()
     {
         pickUp = GetComponent<ItemPickUp>();
-        if (flashlight != null) baseIntensity = flashlight.intensity;
+        if (flashlight != null)
+        {
+            baseIntensity = flashlight.intensity;
+
+            if (attachLightToPickup)
+            {
+                if (!flashlight.transform.IsChildOf(transform))
+                    flashlight.transform.SetParent(transform, true);
+
+                flashlight.enabled = isOn;
+            }
+        }
         if (obstacleLayer.value == 0) obstacleLayer = LayerMask.GetMask("Walls", "Door");
     }
 

@@ -3,6 +3,7 @@
 public class ItemPickUp : MonoBehaviour, IInteractable
 {
     [SerializeField] public ItemData itemData;
+    [SerializeField] private Transform equipPointOverride;
     [SerializeField] private Vector3 equipPosition;
     [SerializeField] private Vector3 equipRotation;
     private Vector3 originalScale;
@@ -36,7 +37,8 @@ public class ItemPickUp : MonoBehaviour, IInteractable
 
     public void OnEquip(Transform equipPoint)
     {
-        if (equipPoint == null) return;
+        Transform mount = equipPointOverride != null ? equipPointOverride : equipPoint;
+        if (mount == null) return;
 
         isEquipped = true;
         if (rb != null)
@@ -51,13 +53,19 @@ public class ItemPickUp : MonoBehaviour, IInteractable
             coll.enabled = false;
         }
         SetProximityGlow(false);
-        transform.SetParent(equipPoint);
-        transform.localPosition = equipPosition;
-        transform.localRotation = Quaternion.Euler(equipRotation);
+        transform.SetParent(mount);
+        ApplyEquipPose();
         transform.localScale = originalScale;
         gameObject.SetActive(true);
 
         if (objectDescription != null) objectDescription.Agarrar();
+    }
+
+    public void ApplyEquipPose()
+    {
+        if (!isEquipped) return;
+
+        transform.SetLocalPositionAndRotation(equipPosition, Quaternion.Euler(equipRotation));
     }
 
     public void OnUnequip()

@@ -11,7 +11,9 @@ GameObject:
   - component: {fileID: 5368817829224155684}
   - component: {fileID: 4498642783027306770}
   - component: {fileID: 8721470083592595066}
-  m_Layer: 0
+  - component: {fileID: 3799330051909360381}
+  - component: {fileID: 2024615824829560213}
+  m_Layer: 3
   m_Name: Camera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -72,10 +74,59 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickUp
   itemData: {fileID: 11400000, guid: 30fb97679a668f841888e1179e47a186, type: 2}
-  equipPosition: {x: 0, y: 0, z: 0}
-  equipRotation: {x: 0, y: 0, z: 0}
-  rb: {fileID: 0}
-  coll: {fileID: 0}
+  equipPointOverride: {fileID: 0}
+  equipPosition: {x: -0.05420713, y: 0.12611473, z: 0.04285623}
+  equipRotation: {x: 1.0453997, y: 91.84085, z: 335.16797}
+  rb: {fileID: 2024615824829560213}
+  coll: {fileID: 3799330051909360381}
+--- !u!65 &3799330051909360381
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2475095170755243910}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.11494994, y: 0.07730007, z: 0.039040066}
+  m_Center: {x: 0.0014749765, y: -0.0055299997, z: 0.03865012}
+--- !u!54 &2024615824829560213
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2475095170755243910}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 3
 --- !u!1 &6431589746607905339
 GameObject:
   m_ObjectHideFlags: 0
@@ -104,7 +155,7 @@ Transform:
   m_GameObject: {fileID: 6431589746607905339}
   serializedVersion: 2
   m_LocalRotation: {x: -0.00000011920927, y: 0.000000014901159, z: 4.4895973e-15, w: 1}
-  m_LocalPosition: {x: -0.002, y: -0, z: -0.207}
+  m_LocalPosition: {x: -0.0020000935, y: 0, z: 0.08317015}
   m_LocalScale: {x: 1.4571899, y: 1.32862, z: 0.88117}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -168,7 +219,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6431589746607905339}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!114 &6415550221412099976
 MonoBehaviour:
   m_ObjectHideFlags: 0

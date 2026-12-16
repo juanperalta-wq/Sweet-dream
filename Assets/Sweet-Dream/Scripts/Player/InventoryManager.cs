@@ -17,6 +17,10 @@ public class InventoryManager : MonoBehaviour
     private ItemPickUp currentEquipped;
     private Node<IInteractable> currentNode;
     private int selectedSlot = 0;
+    private bool selectedItemHolstered;
+
+    internal ItemPickUp EquippedItem => currentEquipped;
+    internal PlayerAnimator EquipmentAnimator { get; set; }
 
     private void Awake()
     {
@@ -54,17 +58,18 @@ public class InventoryManager : MonoBehaviour
 
     public bool AddItem(IInteractable item)
     {
-        if (InventoryData.Count >= slotsMax)
+        if (item == null || InventoryData.Count >= slotsMax || FindItemNode(item) != null)
             return false;
 
         InventoryData.Add(item);
 
         currentNode = InventoryData.tail;
         selectedSlot = InventoryData.Count - 1;
+        selectedItemHolstered = false;
 
         OnInventoryChange?.Invoke(InventoryData);
         OnItemSelect?.Invoke(selectedSlot);
-        EquipNode(currentNode);
+        EquipSelectedItem();
 
         return true;
     }
@@ -79,36 +84,27 @@ public class InventoryManager : MonoBehaviour
     public bool RemoveItem(IInteractable item)
     {
         if (item == null) return false;
-        if (InventoryData.Count == 0) return false;
 
-        Node<IInteractable> found = null;
-        Node<IInteractable> node = InventoryData.head;
-        for (int i = 0; i < InventoryData.Count && node != null; i++)
-        {
-            if (node.Value == item)
-            {
-                found = node;
-                break;
-            }
-            node = node.Next;
-        }
-
+        var found = FindItemNode(item);
         if (found == null) return false;
 
-        if (found == currentNode)
+        bool removedSelectedItem = found == currentNode;
+        if (found.Value is ItemPickUp pickup && pickup != null)
         {
-            if (currentEquipped != null)
+            if (currentEquipped == pickup)
             {
-                currentEquipped.OnUnequip();
-                currentEquipped.OnDrop(equipPoint != null ? equipPoint.position : transform.position);
-                currentEquipped = null;
+                UnequipCurrentItem();
+                if (EquipmentAnimator != null)
+                    EquipmentAnimator.CancelHolster(pickup);
             }
+
+            pickup.OnDrop(equipPoint != null ? equipPoint.position : transform.position);
         }
 
         Node<IInteractable> newCurrent = null;
         if (InventoryData.Count > 1)
         {
-            newCurrent = (found == currentNode) ? found.Next : currentNode;
+            newCurrent = removedSelectedItem ? found.Next : currentNode;
             if (newCurrent == found)
                 newCurrent = found.Prev;
         }
@@ -117,21 +113,16 @@ public class InventoryManager : MonoBehaviour
 
         currentNode = newCurrent;
         selectedSlot = currentNode != null ? GetIndexOfNode(currentNode) : -1;
+        if (removedSelectedItem)
+            selectedItemHolstered = false;
 
         OnInventoryChange?.Invoke(InventoryData);
         if (selectedSlot >= 0)
             OnItemSelect?.Invoke(selectedSlot);
-        EquipNode(currentNode);
+        EquipSelectedItem();
 
         return true;
     }
-
-    // NUEVO: ordena el inventario por tipo de item y luego por ID, usando Selection Sort.
-    // Pensado para un botón de "organizar inventario" en la UI.
-    //-> O(n) para extraer los items + O(n^2) del Selection Sort + O(n) para reinsertar.
-    // Con slotsMax = 6 el costo real es insignificante; se eligió Selection Sort (en vez
-    // de Insertion Sort, que ya se usa en SearchState) para tener los dos algoritmos
-    // pedidos por la rúbrica, cada uno resolviendo un problema distinto.
     public void SortInventory()
     {
         if (InventoryData.Count <= 1) return;
@@ -178,18 +169,23 @@ public class InventoryManager : MonoBehaviour
 
         OnInventoryChange?.Invoke(InventoryData);
         OnItemSelect?.Invoke(selectedSlot);
-        EquipNode(currentNode);
+        EquipSelectedItem();
     }
     private void SelectSlot(int index)
     {
         if (InventoryData.Count == 0 || index < 0 || index >= InventoryData.Count)
             return;
 
+        var node = GetNodeAtIndex(index);
+        bool toggleHolster = node == currentNode && node?.Value is ItemPickUp item
+            && EquipmentAnimator != null && EquipmentAnimator.CanHolster(item);
+
+        selectedItemHolstered = toggleHolster && !selectedItemHolstered;
         selectedSlot = index;
-        currentNode = GetNodeAtIndex(index);
+        currentNode = node;
 
         OnItemSelect?.Invoke(selectedSlot);
-        EquipNode(currentNode);
+        EquipSelectedItem();
     }
     private void ScrollSlot(float direction)
     {
@@ -199,12 +195,29 @@ public class InventoryManager : MonoBehaviour
         if (currentNode == null)
             currentNode = InventoryData.head;
 
-        currentNode = direction > 0 ? currentNode.Prev : currentNode.Next;
+        var node = direction > 0 ? currentNode.Prev : currentNode.Next;
+        if (node != currentNode)
+            selectedItemHolstered = false;
+        currentNode = node;
 
         selectedSlot = GetIndexOfNode(currentNode);
         OnItemSelect?.Invoke(selectedSlot);
-        EquipNode(currentNode);
+        EquipSelectedItem();
     }
+    private Node<IInteractable> FindItemNode(IInteractable item)
+    {
+        var node = InventoryData.head;
+        for (int i = 0; i < InventoryData.Count && node != null; i++)
+        {
+            if (node.Value == item)
+                return node;
+
+            node = node.Next;
+        }
+
+        return null;
+    }
+
     private Node<IInteractable> GetNodeAtIndex(int index)
     {
         Node<IInteractable> current = InventoryData.head;
@@ -225,21 +238,18 @@ public class InventoryManager : MonoBehaviour
         return -1;
     }
 
-    private void EquipNode(Node<IInteractable> node)
+    private void EquipSelectedItem()
     {
-        ItemPickUp item = node?.Value as ItemPickUp;
+        ItemPickUp item = selectedItemHolstered ? null : currentNode?.Value as ItemPickUp;
 
-        // Evita desequipar y volver a equipar el mismo objeto (p. ej. al reseleccionar su slot).
         if (currentEquipped == item) return;
+        if (currentEquipped != null && EquipmentAnimator != null
+            && EquipmentAnimator.TryHolster(currentEquipped))
+            return;
 
-        if (currentEquipped != null)
-        {
-            currentEquipped.OnUnequip();
-            currentEquipped = null;
-        }
+        UnequipCurrentItem();
 
         if (item == null) return;
-
         if (equipPoint == null)
         {
             Debug.LogWarning("[InventoryManager] Falta asignar equipPoint en el Inspector.", this);
@@ -249,6 +259,23 @@ public class InventoryManager : MonoBehaviour
         currentEquipped = item;
         currentEquipped.OnEquip(equipPoint);
     }
+
+    private void UnequipCurrentItem()
+    {
+        var item = currentEquipped;
+        currentEquipped = null;
+        if (item != null)
+            item.OnUnequip();
+    }
+
+    internal void CompleteHolster(ItemPickUp item)
+    {
+        if (currentEquipped != item) return;
+
+        UnequipCurrentItem();
+        EquipSelectedItem();
+    }
+
     public IInteractable GetSelectedItem()
     {
         return currentNode?.Value;
