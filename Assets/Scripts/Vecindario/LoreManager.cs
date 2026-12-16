@@ -140,7 +140,7 @@ public class LoreManager : MonoBehaviour
         StartCoroutine(FundidoFinal());
     }
 
-    private IEnumerator FundidoFinal()
+private IEnumerator FundidoFinal()
     {
         panelNota.SetActive(false);
         textoAviso.text = "";
@@ -155,10 +155,14 @@ public class LoreManager : MonoBehaviour
         textoFinal.text = "Dulces sueños...";
         yield return new WaitForSeconds(2.5f);
 
-        if (!string.IsNullOrEmpty(escenaFabrica) && Application.CanStreamedLevelBeLoaded(escenaFabrica))
-            SceneManager.LoadScene(escenaFabrica);
+        string rutaEscena = escenaFabrica.EndsWith(".unity", System.StringComparison.OrdinalIgnoreCase)
+            ? escenaFabrica
+            : "Assets/Scenes/" + escenaFabrica + ".unity";
+        int indiceEscena = SceneUtility.GetBuildIndexByScenePath(rutaEscena);
+        if (indiceEscena >= 0)
+            SceneManager.LoadScene(indiceEscena);
         else
-            Debug.Log("LoreManager: asigna 'escenaFabrica' y agrégala a Build Settings para continuar.");
+            Debug.LogError("LoreManager: la escena de fábrica no está en Build Settings: " + rutaEscena);
     }
 
     // Placeholder: ráfagas "ja ja ja" graves, saturadas y con eco.
