@@ -1,9 +1,9 @@
 using UnityEngine;
 
-[RequireComponent(typeof(InteractableObject))]
+[RequireComponent(typeof(InteractableDoor))]
 public class EnemyDoorAdapter : MonoBehaviour, IDoor
 {
-    private InteractableObject interactable;
+    private InteractableDoor interactable;
     [SerializeField, Tooltip("Estado actual de la puerta (sólo lectura).")]
     private bool isOpen = false;
 
@@ -11,10 +11,10 @@ public class EnemyDoorAdapter : MonoBehaviour, IDoor
 
     private void Awake()
     {
-        interactable = GetComponent<InteractableObject>();
+        interactable = GetComponent<InteractableDoor>();
 
         if (interactable == null)
-            Debug.LogError($"EnemyDoorAdapter en '{name}': no encontró InteractableObject.");
+            Debug.LogError($"EnemyDoorAdapter en '{name}': no encontró InteractableDoor.");
     }
 
     public void Open(Transform opener)
