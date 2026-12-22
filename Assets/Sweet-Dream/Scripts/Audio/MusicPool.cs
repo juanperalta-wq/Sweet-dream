@@ -1,6 +1,6 @@
-using DulceSueño.Collections;
 using Sirenix.OdinInspector;
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class MusicPool : MonoBehaviour
@@ -9,7 +9,8 @@ public class MusicPool : MonoBehaviour
     public SoundPlayer SoundPlayerPrefab;
 
     [ShowInInspector, ReadOnly]
-    private Queue<SoundPlayer> pool = new();
+    private DulceSueño.Collections.Queue<SoundPlayer> pool = new();
+    private readonly List<SoundPlayer> activeSources = new();
 
     public int size = 20;
 
@@ -52,10 +53,30 @@ public class MusicPool : MonoBehaviour
     // globalmente en MusicDatabase.
     public void PlayAudio(AudioClip clip)
     {
-        PlayClip(clip, PlayerPrefs.GetFloat("SFXVolume", 1f));
+        PlayAudio(clip, startSample: 0);
     }
 
-    private void PlayClip(AudioClip clip, float volume)
+    public void PlayAudio(AudioClip clip, int startSample)
+    {
+        PlayAudio(clip, startSample, owner: null);
+    }
+
+    internal void PlayAudio(AudioClip clip, int startSample, UnityEngine.Object owner)
+    {
+        PlayClip(clip, PlayerPrefs.GetFloat("SFXVolume", 1f), startSample, owner);
+    }
+
+    internal void StopAudio(UnityEngine.Object owner)
+    {
+        if (owner == null) return;
+
+        GetComponentsInChildren(includeInactive: false, result: activeSources);
+        foreach (var source in activeSources)
+            source.StopIfOwnedBy(owner);
+        activeSources.Clear();
+    }
+
+    private void PlayClip(AudioClip clip, float volume, int startSample = 0, UnityEngine.Object owner = null)
     {
         if (pool.Count == 0)
         {
@@ -65,11 +86,13 @@ public class MusicPool : MonoBehaviour
 
         SoundPlayer soundPlayer = pool.Dequeue();
         soundPlayer.gameObject.SetActive(true);
-        soundPlayer.PlayAudio(clip, volume);
+        soundPlayer.PlayAudio(clip, volume, startSample, owner);
     }
 
     private void EnqueueAudio(SoundPlayer soundPlayer)
     {
+        if (soundPlayer.transform.parent != transform) return;
+
         soundPlayer.gameObject.SetActive(false);
         pool.Enqueue(soundPlayer);
     }

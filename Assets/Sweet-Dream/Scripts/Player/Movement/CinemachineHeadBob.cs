@@ -13,7 +13,6 @@ public class CinemachineHeadBob : CinemachineExtension
 {
     private class HeadBobState : VcamExtraStateBase
     {
-        public float Phase;
         public float Weight;
     }
 
@@ -43,11 +42,6 @@ public class CinemachineHeadBob : CinemachineExtension
     [Tooltip("Inclinación lateral (roll) en grados.")]
     [PropertyRange(0f, 3f)]
     [SerializeField] private float rollAmplitude = 0.35f;
-
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Distancia recorrida para completar un ciclo de vaivén (2 pasos). Con stepDistance = 2 m, usar 4 m.")]
-    [PropertyRange(0.5f, 12f)]
-    [SerializeField] private float cycleDistance = 4f;
 
     [TabGroup("Vaiven"), LabelWidth(140)]
     [Tooltip("Por debajo de esta velocidad horizontal no se mueve la cámara.")]
@@ -92,12 +86,11 @@ public class CinemachineHeadBob : CinemachineExtension
         if (!effectEnabled || player == null || deltaTime <= 0f)
         {
             extra.Weight = 0f;
-            extra.Phase = 0f;
             return;
         }
 
         float speed = player.HorizontalSpeed;
-        bool moving = player.IsGrounded && player.IsMoving && speed > minSpeed;
+        bool moving = player.IsWalkingOnGround && speed > minSpeed;
 
         float targetWeight = moving
             ? Mathf.Clamp01(speed / Mathf.Max(0.01f, player.MoveSpeed))
@@ -107,24 +100,15 @@ public class CinemachineHeadBob : CinemachineExtension
         float blend = 1f - Mathf.Exp(-blendSpeed * deltaTime);
         extra.Weight = Mathf.Lerp(extra.Weight, targetWeight, blend);
 
-        if (moving)
-        {
-            float cyclesPerSecond = speed / Mathf.Max(0.1f, cycleDistance);
-            extra.Phase = Mathf.Repeat(extra.Phase + cyclesPerSecond * Mathf.PI * 2f * deltaTime, Mathf.PI * 2f);
-        }
-        else if (extra.Weight < 0.001f)
-        {
-            extra.Weight = 0f;
-            extra.Phase = 0f;
-        }
-
         float weight = extra.Weight * intensity;
-        if (weight <= 0f) return;
+        if (weight < 0.001f) return;
 
-        // Un ciclo completo = 2 pasos: vertical dos veces por ciclo (una por paso), lateral y roll una vez.
-        float vertical = -Mathf.Sin(extra.Phase * 2f) * verticalAmplitude * weight;
-        float lateral = Mathf.Sin(extra.Phase) * lateralAmplitude * weight;
-        float roll = Mathf.Sin(extra.Phase) * rollAmplitude * weight;
+        // Cada contacto es un mínimo vertical. El movimiento lateral alterna de pie.
+        float phase = player.StepPhase * Mathf.PI;
+        float vertical = -Mathf.Cos(phase * 2f) * verticalAmplitude * weight;
+        float sway = Mathf.Cos(phase) * weight;
+        float lateral = sway * lateralAmplitude;
+        float roll = sway * rollAmplitude;
 
         // Offset en espacio local de la cámara (X derecha, Y arriba).
         Vector3 localOffset = new Vector3(lateral, vertical, 0f);

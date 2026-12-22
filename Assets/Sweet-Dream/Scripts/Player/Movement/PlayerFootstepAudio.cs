@@ -1,0 +1,76 @@
+using UnityEngine;
+
+[DisallowMultipleComponent]
+[RequireComponent(typeof(FirstPersonController))]
+public sealed class PlayerFootstepAudio : MonoBehaviour
+{
+    [SerializeField] private MusicPool musicPool;
+    [SerializeField] private AudioClip[] footstepClips;
+    [SerializeField, Tooltip("Tiempo de inicio en milisegundos para cada clip, en el mismo orden.")]
+    private float[] clipStartMilliseconds;
+
+    private FirstPersonController controller;
+    private int lastClipIndex = -1;
+
+    private void Awake()
+    {
+        controller = GetComponent<FirstPersonController>();
+    }
+
+    private void Start()
+    {
+        if (footstepClips == null) return;
+
+        foreach (AudioClip clip in footstepClips)
+            if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                clip.LoadAudioData();
+    }
+
+    private void OnEnable()
+    {
+        controller.OnFootstep += PlayFootstep;
+        controller.OnMovementReleased += StopFootsteps;
+    }
+
+    private void OnDisable()
+    {
+        controller.OnFootstep -= PlayFootstep;
+        controller.OnMovementReleased -= StopFootsteps;
+        StopFootsteps();
+    }
+
+    private void StopFootsteps()
+    {
+        if (musicPool != null)
+            musicPool.StopAudio(this);
+    }
+
+    private void PlayFootstep(float speed)
+    {
+        if (!controller.IsMoving || musicPool == null || !musicPool.isActiveAndEnabled ||
+            musicPool.SoundPlayerPrefab == null || footstepClips == null || footstepClips.Length == 0)
+            return;
+
+        int count = footstepClips.Length;
+        int index;
+        if (count > 1 && lastClipIndex >= 0 && lastClipIndex < count)
+        {
+            index = Random.Range(0, count - 1);
+            if (index >= lastClipIndex) index++;
+        }
+        else
+        {
+            index = Random.Range(0, count);
+        }
+
+        lastClipIndex = index;
+        AudioClip clip = footstepClips[index];
+        if (clip == null) return;
+
+        float startMilliseconds = clipStartMilliseconds != null && index < clipStartMilliseconds.Length
+            ? clipStartMilliseconds[index]
+            : 0f;
+        int startSample = Mathf.RoundToInt(startMilliseconds * 0.001f * clip.frequency);
+        musicPool.PlayAudio(clip, startSample, this);
+    }
+}

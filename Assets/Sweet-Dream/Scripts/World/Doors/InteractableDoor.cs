@@ -7,11 +7,8 @@ public class InteractableDoor : MonoBehaviour, IInteractable
     [TabGroup("Feedbacks"), Required]
     [SerializeField] private MMF_Player doorFeedback;
 
-    [TabGroup("Feedbacks")]
-    [SerializeField] private MMF_Player soundOpen;
-
-    [TabGroup("Feedbacks")]
-    [SerializeField] private MMF_Player soundClose;
+    [TabGroup("Feedbacks"), Required]
+    [SerializeField] private MMF_Player soundFeedback;
 
     [TabGroup("Referencias")]
     [SerializeField] private DoorNavMesh doorNavMesh;
@@ -46,21 +43,23 @@ public class InteractableDoor : MonoBehaviour, IInteractable
 
     public void Interact()
     {
-        if (doorFeedback == null) return;
+        if (doorFeedback == null || soundFeedback == null)
+            return;
 
-        if (cooldownTimer > 0 || doorFeedback.IsPlaying)
+        if (cooldownTimer > 0 ||
+            doorFeedback.IsPlaying ||
+            soundFeedback.IsPlaying)
             return;
 
         doorFeedback.PlayFeedbacks();
+        soundFeedback.PlayFeedbacks();
 
         if (!abierta)
         {
-            soundOpen?.PlayFeedbacks();
             doorNavMesh?.OpenDoor();
         }
         else
         {
-            soundClose?.PlayFeedbacks();
             doorNavMesh?.CloseDoor();
         }
 

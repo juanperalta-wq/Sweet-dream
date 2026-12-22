@@ -9,6 +9,9 @@ public class FirstPersonController : MonoBehaviour
 {
     private const float MoveDeadzoneSqr = 0.01f;
     private const float GroundedGravity = -2f;
+    private const float StepsPerCycle = 2f;
+    // El primer contacto llega tras un cuarto de paso.
+    private const float InitialStepPhase = StepsPerCycle - 0.25f;
 
     [TabGroup("Referencias"), Required]
     [SerializeField] private CharacterController controller;
@@ -52,13 +55,14 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField] private float stepDistance = 2f;
 
     private Transform cameraTransform;
-    private float distanceTravelled;
+    private float stepPhase = InitialStepPhase;
     private float horizontalSpeed;
-    private Vector3 lastPosition;
+    private bool walkingOnGround;
     private bool isSprinting;
 
-    /// <summary>Se dispara en cada paso (distancia recorrida = stepDistance). El parámetro es la velocidad horizontal actual.</summary>
+    /// <summary>Se dispara al cruzar un contacto del ciclo de pasos. El parámetro es la velocidad horizontal actual.</summary>
     public event Action<float> OnFootstep;
+    public event Action OnMovementReleased;
 
     private void Awake()
     {
@@ -72,7 +76,6 @@ public class FirstPersonController : MonoBehaviour
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
-        lastPosition = transform.position;
     }
 
     private void OnEnable()
@@ -90,17 +93,27 @@ public class FirstPersonController : MonoBehaviour
         PlayerInputs.OnJump -= HandleJump;
         PlayerInputs.OnInteract -= Interact;
         isSprinting = false;
+        HandleMove(Vector2.zero);
+        walkingOnGround = false;
     }
 
     private void Update()
     {
         isGrounded = controller.isGrounded;
+        Vector3 previousPosition = transform.position;
         Move();
-        UpdateFootsteps();
+        UpdateFootsteps(transform.position - previousPosition);
     }
 
     #region Move
-    private void HandleMove(Vector2 input) => moveInput = input;
+    private void HandleMove(Vector2 input)
+    {
+        bool wasMoving = IsMoving;
+        moveInput = input;
+
+        if (wasMoving && !IsMoving)
+            OnMovementReleased?.Invoke();
+    }
 
     public void Move()
     {
@@ -134,25 +147,25 @@ public class FirstPersonController : MonoBehaviour
     #endregion
 
     #region Footsteps
-    private void UpdateFootsteps()
+    private void UpdateFootsteps(Vector3 displacement)
     {
         if (!controller.isGrounded || !IsMoving || stepDistance <= 0f)
         {
-            distanceTravelled = 0f;
-            lastPosition = transform.position;
+            walkingOnGround = false;
             return;
         }
 
-        Vector3 delta = transform.position - lastPosition;
-        delta.y = 0f;
-        distanceTravelled += delta.magnitude;
-        lastPosition = transform.position;
+        if (!walkingOnGround)
+            stepPhase = InitialStepPhase;
 
-        if (distanceTravelled < stepDistance) return;
+        walkingOnGround = true;
+        displacement.y = 0f;
+        float nextPhase = stepPhase + displacement.magnitude / stepDistance;
+        bool madeContact = Mathf.FloorToInt(nextPhase) > Mathf.FloorToInt(stepPhase);
+        stepPhase = Mathf.Repeat(nextPhase, StepsPerCycle);
 
-        // Restamos en vez de reiniciar para no perder el resto del recorrido y mantener el ritmo de los pasos.
-        distanceTravelled -= stepDistance;
-        OnFootstep?.Invoke(horizontalSpeed);
+        if (madeContact)
+            OnFootstep?.Invoke(horizontalSpeed);
     }
     #endregion
 
@@ -220,6 +233,9 @@ public class FirstPersonController : MonoBehaviour
     public bool IsSprinting => isSprinting;
     public Vector2 MoveInput => moveInput;
     public float StepDistance => stepDistance;
+    // Cada entero representa un contacto y el ciclo alterna ambos pies.
+    public float StepPhase => stepPhase;
+    public bool IsWalkingOnGround => walkingOnGround;
 
     [ShowInInspector, ReadOnly, TabGroup("Debug")]
     public float HorizontalSpeed => horizontalSpeed;

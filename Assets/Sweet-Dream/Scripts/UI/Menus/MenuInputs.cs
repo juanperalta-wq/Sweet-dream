@@ -17,14 +17,14 @@ public class MenuInputs : MonoBehaviour
     private void OnEnable()
     {
         inputs.Enable();
-        inputs.UI.Escape.performed += HandleCancel;
+        inputs.UI.Cancel.performed += HandleCancel;
         inputs.UI.Navigate.performed += HandleNavigate;
         inputs.UI.Submit.performed += HandleSubmit;
     }
 
     private void OnDisable()
     {
-        inputs.UI.Escape.performed -= HandleCancel;
+        inputs.UI.Cancel.performed -= HandleCancel;
         inputs.UI.Navigate.performed -= HandleNavigate;
         inputs.UI.Submit.performed -= HandleSubmit;
         inputs.Disable();
