@@ -1516,7 +1516,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a97d4f6dd54d4e84bcf92562dc7d5b6e, type: 3}
   clipStartMilliseconds:
   - 8
-  - 32
   - 42
   - 66
   - 4
@@ -1716,6 +1715,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7426315619722574526, guid: dee1ac123c7efe0449cda2eecfb3e630, type: 3}
+      propertyPath: managedReferences[1595076291479207936].Sfx
+      value: 
+      objectReference: {fileID: 8300000, guid: 8dfb58efff1e4111ac7e6e352cc17a3b, type: 3}
+    - target: {fileID: 7426315619722574526, guid: dee1ac123c7efe0449cda2eecfb3e630, type: 3}
+      propertyPath: managedReferences[1595076291479207937].Sfx
+      value: 
+      objectReference: {fileID: 8300000, guid: 785f78e6c01c44d887f5bf0cfd184df8, type: 3}
     - target: {fileID: 8807856641214056602, guid: dee1ac123c7efe0449cda2eecfb3e630, type: 3}
       propertyPath: m_Name
       value: door
