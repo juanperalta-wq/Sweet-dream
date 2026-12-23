@@ -102,7 +102,7 @@ public class LoreManager : MonoBehaviour
             case Paso.LeerNota:
                 textoObjetivo.text = "Objetivo: Lee la nota en casa y sal hacia la gasolinera"; break;
             case Paso.RecogerFrasco:
-                textoObjetivo.text = "Objetivo: Recoge la Barnilla en el callejón de la tienda 24/7"; break;
+                textoObjetivo.text = "Objetivo: Encuentra la gasolinera y recoge la Barnilla detrás de la tienda 24/7"; break;
             case Paso.VolverACasa:
                 textoObjetivo.text = "Objetivo: Vuelve a casa y consume la Barnilla (cama o mesa)"; break;
             default:
