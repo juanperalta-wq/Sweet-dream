@@ -61,6 +61,7 @@ MonoBehaviour:
   obstacleLayer:
     serializedVersion: 2
     m_Bits: 0
+  previewCamera: {fileID: 0}
 --- !u!114 &8721470083592595066
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -312,6 +313,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3904324519676067646, guid: ee01547ea9afd2b4e99e0d78b7629b72, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e0287be141aa5394fb6a669c6fec4852, type: 2}
     - target: {fileID: 919132149155446097, guid: ee01547ea9afd2b4e99e0d78b7629b72, type: 3}
       propertyPath: m_Name
       value: Camera (1)
