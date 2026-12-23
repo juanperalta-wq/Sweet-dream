@@ -287,8 +287,7 @@ public class SearchState : IState
 
     private bool CanReachNode(ZoneNode node)
     {
-        return enemyController.Agent.CalculatePath(node.transform.position, candidatePath)
-            && candidatePath.status == NavMeshPathStatus.PathComplete;
+        return enemyController.CanPlanRoute(node.transform.position, candidatePath);
     }
 
     private void CheckIfStuck()
