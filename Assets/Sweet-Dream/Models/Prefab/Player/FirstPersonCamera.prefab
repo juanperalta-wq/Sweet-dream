@@ -46,6 +46,7 @@ GameObject:
   - component: {fileID: 2578005548410391073}
   - component: {fileID: 2565462000592275359}
   - component: {fileID: 1800866024382412780}
+  - component: {fileID: 7701410889688786542}
   m_Layer: 0
   m_Name: FirstPersonCamera
   m_TagString: Untagged
@@ -251,3 +252,28 @@ MonoBehaviour:
   strafeTilt: 1.2
   landingDip: 0.14
   player: {fileID: 0}
+--- !u!114 &7701410889688786542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4461469012380644205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bce9dfcc810982740a99c576bf122a45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CinemachineDamageRecoil
+  effectEnabled: 1
+  intensity: 1
+  pitchKick: 7
+  yawKick: 8
+  rollKick: 14
+  positionKick: 0.12
+  verticalDip: 0.05
+  fovKick: 6
+  fovRecovery: 8
+  angularFrequency: 18
+  angularDamping: 0.42
+  positionFrequency: 14
+  positionDamping: 0.5

@@ -6,6 +6,7 @@ public class EnemyDoorAdapter : MonoBehaviour, IDoor
     private InteractableDoor interactable;
 
     public bool IsOpen => interactable != null && interactable.IsOpen;
+    public bool IsPassable => interactable != null && interactable.IsPassable;
 
     private void Awake()
     {

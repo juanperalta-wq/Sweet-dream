@@ -63,6 +63,6 @@ public class AttackState : IState, IDamageDealer
         Debug.Log("Barney ataco al jugador por " + enemyController.AttackDamage + " de dano");
 
         if (PlayerStats.Instance != null)
-            PlayerStats.Instance.TakeDamage();
+            PlayerStats.Instance.TakeDamage(enemyController.AttackDamage, enemyController.transform.position);
     }
 }

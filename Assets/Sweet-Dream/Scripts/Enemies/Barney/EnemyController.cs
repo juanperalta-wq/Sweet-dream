@@ -87,6 +87,12 @@ public class EnemyController : MonoBehaviour
 
     private EnemyAnimator enemyAnimator;
     private bool movementRequested;
+    private Vector3 requestedDestination;
+    private IDoor openingDoor;
+    private float doorOpenDeadline;
+    private float nextDoorAttempt;
+    private const float DoorOpenTimeout = 5f;
+    private const float DoorRetryDelay = 1f;
     private bool controlsRotation;
     private bool previousUpdateRotation;
     private bool facingRequested;
@@ -147,9 +153,12 @@ public class EnemyController : MonoBehaviour
         }
 
         facingRequested = false;
+        if (UpdateDoorNavigation())
+            return;
+
         StateMachine.Update();
 
-        if (!IsDead && CanNavigate)
+        if (!IsDead && CanNavigate && openingDoor == null)
             UpdateNavigationFacing();
     }
 
@@ -158,6 +167,10 @@ public class EnemyController : MonoBehaviour
         if (!CanNavigate) return;
 
         movementRequested = true;
+        requestedDestination = destination;
+        if (openingDoor != null)
+            return;
+
         if (!Agent.hasPath || IsTurning)
             SetAgentStopped(true);
 
@@ -167,6 +180,7 @@ public class EnemyController : MonoBehaviour
     public void StopMoving()
     {
         movementRequested = false;
+        openingDoor = null;
         if (!CanNavigate) return;
 
         Agent.ResetPath();
@@ -175,8 +189,94 @@ public class EnemyController : MonoBehaviour
 
     public bool HasReachedDestination()
     {
-        return CanNavigate && !IsTurning && !Agent.pathPending &&
+        return CanNavigate && openingDoor == null && !IsTurning && !Agent.pathPending &&
             (!Agent.hasPath || Agent.remainingDistance <= Agent.stoppingDistance);
+    }
+
+    public bool CanPlanRoute(Vector3 destination, NavMeshPath path)
+    {
+        if (!CanNavigate || !Agent.CalculatePath(destination, path))
+            return false;
+
+        if (path.status == NavMeshPathStatus.PathComplete)
+            return true;
+
+        // Una ruta parcial puede terminar ante una puerta que Barney puede abrir.
+        Vector3[] corners = path.corners;
+        if (path.status != NavMeshPathStatus.PathPartial || corners.Length == 0)
+            return false;
+
+        Vector3 approach = corners[corners.Length - 1] + Vector3.up * Agent.radius;
+        foreach (Collider collider in Physics.OverlapSphere(approach, Agent.radius, Physics.AllLayers, QueryTriggerInteraction.Collide))
+        {
+            if (collider.isTrigger && collider.TryGetComponent(out EnemyDoorAdapter door) &&
+                door.isActiveAndEnabled && !door.IsPassable)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool UpdateDoorNavigation()
+    {
+        if (!movementRequested)
+            return false;
+
+        if (openingDoor != null)
+        {
+            if ((openingDoor is Object doorObject && doorObject == null) || Time.time >= doorOpenDeadline)
+            {
+                openingDoor = null;
+                nextDoorAttempt = Time.time + DoorRetryDelay;
+                Agent.SetDestination(requestedDestination);
+                return false;
+            }
+
+            if (openingDoor.IsPassable)
+            {
+                openingDoor = null;
+                Agent.SetDestination(requestedDestination);
+                return true;
+            }
+
+            if (!openingDoor.IsOpen)
+                openingDoor.Open(transform);
+
+            return true;
+        }
+
+        if (Agent.pathPending || IsTurning || NearbyDoor == null ||
+            (NearbyDoor is Object nearbyObject && nearbyObject == null) || NearbyDoor.IsPassable)
+            return false;
+
+        if (NearbyDoor.IsOpen)
+            return BeginDoorOpening();
+
+        float approachDistance = Mathf.Max(Agent.stoppingDistance, Agent.radius + 0.15f);
+        if (Agent.hasPath)
+        {
+            if (Agent.pathStatus == NavMeshPathStatus.PathComplete || Agent.remainingDistance > approachDistance)
+                return false;
+        }
+        else if (Vector3.ProjectOnPlane(requestedDestination - transform.position, Vector3.up).sqrMagnitude <= approachDistance * approachDistance)
+        {
+            return false;
+        }
+
+        return BeginDoorOpening();
+    }
+
+    private bool BeginDoorOpening()
+    {
+        if (!movementRequested || !CanNavigate || openingDoor != null || NearbyDoor == null ||
+            (NearbyDoor is Object doorObject && doorObject == null) || NearbyDoor.IsPassable || Time.time < nextDoorAttempt)
+            return false;
+
+        openingDoor = NearbyDoor;
+        doorOpenDeadline = Time.time + DoorOpenTimeout;
+        SetAgentStopped(true);
+        openingDoor.Open(transform);
+        return true;
     }
 
     public void RotateTowards(Vector3 target)
@@ -286,8 +386,7 @@ private bool Face(Quaternion target, float smoothing, bool allowTurnAnimation = 
 
     public void TryOpenNearbyDoor()
     {
-        if (NearbyDoor != null)
-            NearbyDoor.Open(transform);
+        BeginDoorOpening();
     }
 
     public void TakeDamage(float damage)

@@ -185,7 +185,6 @@ public class RoamState : IState
 
     private bool CanReachNode(ZoneNode node)
     {
-        return enemyController.Agent.CalculatePath(node.transform.position, patrolPath)
-            && patrolPath.status == NavMeshPathStatus.PathComplete;
+        return enemyController.CanPlanRoute(node.transform.position, patrolPath);
     }
 }

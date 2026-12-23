@@ -20,7 +20,15 @@ public class PlayerStats : MonoBehaviour, IDamageable
     [SerializeField] private float drainAmount = 1f;
 
     [TabGroup("Stats")]
-    [SerializeField] private int maxHits = 3;
+    [SerializeField] private float maxHealth = 30f;
+
+    [TabGroup("Stats")]
+    [Tooltip("Salud recuperada por segundo tras el periodo de gracia.")]
+    [SerializeField] private float healthRegenPerSecond = 2f;
+
+    [TabGroup("Stats")]
+    [Tooltip("Segundos sin recibir daño antes de empezar a regenerar salud.")]
+    [SerializeField] private float regenDelay = 4f;
 
     [TabGroup("Stats")]
     [SerializeField] private float invincibilityTime = 1f;
@@ -38,7 +46,14 @@ public class PlayerStats : MonoBehaviour, IDamageable
     [SerializeField] private MMF_Player damageFeedback;
 
     [TabGroup("Effects")]
+    [SerializeField] private DamageVolumeWeight damageVolume;
+
+    [TabGroup("Effects")]
     [SerializeField] private MMF_Player gameOverFeedback;
+
+    // Se dispara en cada golpe recibido: severidad (0..1) y dirección en la que el golpe empuja al jugador.
+    // Lo usan la reacción de cámara y cualquier otro sistema de feedback de daño.
+    public event System.Action<float, Vector3> OnDamaged;
 
     private Coroutine drainCoroutine;
     public MMProgressBar TargetProgressBar;
@@ -48,10 +63,14 @@ public class PlayerStats : MonoBehaviour, IDamageable
     private LensDistortion lensDistortion;
     private DepthOfField depthOfField;
 
-    private int currentHits;
+    private float currentHealth;
     private float lastDamageTime = float.NegativeInfinity;
     private bool isDead;
     private int drainPauses;
+
+    public float Health => currentHealth;
+    public float MaxHealth => maxHealth;
+    public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(currentHealth / maxHealth) : 0f;
     #endregion
     private void Awake()
     {
@@ -64,7 +83,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
             return;
         }
         Instance = this;
-        currentHits = 0;
+        currentHealth = maxHealth;
     }
 
     private void Start()
@@ -78,8 +97,26 @@ public class PlayerStats : MonoBehaviour, IDamageable
             postProcessVolume.profile.TryGet(out depthOfField);
         }
 
+        if (damageVolume == null)
+            damageVolume = FindFirstObjectByType<DamageVolumeWeight>(FindObjectsInactive.Include);
+        if (damageVolume != null)
+            damageVolume.SetDamageLevel(1f - HealthNormalized);
+
         ApplySanityEffects();
         drainCoroutine = StartCoroutine(SanityDrainRoutine());
+    }
+
+    private void Update()
+    {
+        if (isDead || currentHealth >= maxHealth) return;
+        if (Time.time - lastDamageTime < regenDelay) return;
+        if (healthRegenPerSecond <= 0f) return;
+
+        currentHealth = Mathf.Min(maxHealth, currentHealth + healthRegenPerSecond * Time.deltaTime);
+        if (damageVolume == null)
+            damageVolume = FindFirstObjectByType<DamageVolumeWeight>(FindObjectsInactive.Include);
+        if (damageVolume != null)
+            damageVolume.SetDamageLevel(1f - HealthNormalized);
     }
     // Aseguramos que la instancia se limpie al destruirse el objeto
     private void OnDestroy()
@@ -119,18 +156,93 @@ public class PlayerStats : MonoBehaviour, IDamageable
 
     public void TakeDamage()
     {
+        Transform view = GetViewTransform();
+        Vector3 fallbackSource = view.position + view.forward * 2f;
+        TakeDamage(1f, fallbackSource);
+    }
+
+    public void TakeDamage(float amount)
+    {
+        Transform view = GetViewTransform();
+        Vector3 fallbackSource = view.position + view.forward * 2f;
+        TakeDamage(amount, fallbackSource);
+    }
+
+    // amount: daño en puntos de salud. sourcePosition: posición del atacante para orientar el feedback.
+    public void TakeDamage(float amount, Vector3 sourcePosition)
+    {
         if (isDead || Time.time - lastDamageTime < invincibilityTime) return;
         lastDamageTime = Time.time;
 
-        currentHits++;
+        float appliedDamage = Mathf.Max(0.01f, amount);
+        currentHealth = Mathf.Max(0f, currentHealth - appliedDamage);
+        TriggerDamageFeedback(appliedDamage, sourcePosition);
         damageFeedback?.PlayFeedbacks();
 
-        if (currentHits >= maxHits)
+        if (currentHealth <= 0f)
             GameOver();
+    }
+
+    private Transform GetViewTransform()
+    {
+        Camera cam = Camera.main;
+        return cam != null ? cam.transform : transform;
+    }
+
+    private void TriggerDamageFeedback(float amount, Vector3 sourcePosition)
+    {
+        Transform view = GetViewTransform();
+        Vector3 toSource = sourcePosition - view.position;
+        float verticalDelta = toSource.y;
+        toSource.y = 0f;
+
+        float hitRight = 0f;
+        float hitUp = 0f;
+        if (toSource.sqrMagnitude > 0.0001f)
+        {
+            Vector3 dir = toSource.normalized;
+            Vector3 viewRight = view.right;
+            viewRight.y = 0f;
+            viewRight.Normalize();
+
+            // Componente lateral: positivo si el golpe viene por la derecha del jugador.
+            hitRight = Vector3.Dot(dir, viewRight);
+            // Componente vertical suave según la altura del atacante respecto al jugador.
+            hitUp = Mathf.Clamp(verticalDelta / Mathf.Max(0.01f, toSource.magnitude), -1f, 1f) * 0.5f;
+        }
+
+        // Severidad del pulso: según el daño recibido y lo malherido que esté el jugador.
+        float healthDamage = 1f - HealthNormalized;
+        float damageRatio = Mathf.Clamp01(amount / Mathf.Max(0.01f, maxHealth));
+        float severity = Mathf.Clamp01(0.35f + damageRatio * 0.9f + healthDamage * 0.3f);
+
+        if (damageVolume == null)
+            damageVolume = FindFirstObjectByType<DamageVolumeWeight>(FindObjectsInactive.Include);
+        if (damageVolume != null)
+        {
+            damageVolume.SetDamageLevel(healthDamage);
+            damageVolume.TriggerDamage(severity, hitRight, hitUp);
+        }
+
+        // Dirección del empuje: del atacante hacia el jugador (horizontal).
+        Vector3 pushDirection = -toSource;
+        pushDirection.y = 0f;
+        if (pushDirection.sqrMagnitude < 0.0001f)
+        {
+            pushDirection = -view.forward;
+            pushDirection.y = 0f;
+        }
+        if (pushDirection.sqrMagnitude < 0.0001f)
+            pushDirection = Vector3.back;
+        pushDirection.Normalize();
+
+        OnDamaged?.Invoke(severity, pushDirection);
     }
     private void GameOver()
     {
         isDead = true;
+        if (damageVolume != null)
+            damageVolume.SetDamageLevel(1f);
         StartCoroutine(GameOverRoutine());
     }
 
