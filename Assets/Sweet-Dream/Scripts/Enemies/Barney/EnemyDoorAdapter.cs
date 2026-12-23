@@ -4,42 +4,31 @@ using UnityEngine;
 public class EnemyDoorAdapter : MonoBehaviour, IDoor
 {
     private InteractableDoor interactable;
-    [SerializeField, Tooltip("Estado actual de la puerta (sólo lectura).")]
-    private bool isOpen = false;
 
-    public bool IsOpen => isOpen;
+    public bool IsOpen => interactable != null && interactable.IsOpen;
 
     private void Awake()
     {
         interactable = GetComponent<InteractableDoor>();
-
-        if (interactable == null)
-            Debug.LogError($"EnemyDoorAdapter en '{name}': no encontró InteractableDoor.");
     }
 
     public void Open(Transform opener)
     {
-        if (isOpen) return;
-
-        interactable.Interact();
-        isOpen = true;
+        if (interactable != null)
+            interactable.OpenDoor();
     }
+
     private void OnTriggerEnter(Collider other)
     {
-        EnemyController enemy = other.GetComponent<EnemyController>();
+        var enemy = other.GetComponentInParent<EnemyController>();
         if (enemy != null)
-        {
             enemy.NearbyDoor = this;
-            Debug.Log($"Enemigo cerca de la puerta: {name}");
-        }
     }
 
     private void OnTriggerExit(Collider other)
     {
-        EnemyController enemy = other.GetComponent<EnemyController>();
+        var enemy = other.GetComponentInParent<EnemyController>();
         if (enemy != null && enemy.NearbyDoor == (IDoor)this)
-        {
             enemy.NearbyDoor = null;
-        }
     }
 }

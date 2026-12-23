@@ -61,18 +61,18 @@ public class MusicPool : MonoBehaviour
         PlayAudio(clip, startSample, owner: null);
     }
 
-    internal void PlayAudio(AudioClip clip, int startSample, UnityEngine.Object owner)
+    internal void PlayAudio(AudioClip clip, int startSample, UnityEngine.Object owner, float volumeScale = 1f)
     {
-        PlayClip(clip, PlayerPrefs.GetFloat("SFXVolume", 1f), startSample, owner);
+        PlayClip(clip, PlayerPrefs.GetFloat("SFXVolume", 1f) * volumeScale, startSample, owner);
     }
 
-    internal void StopAudio(UnityEngine.Object owner)
+    internal void StopAudio(UnityEngine.Object owner, float fadeTime = 0f)
     {
         if (owner == null) return;
 
         GetComponentsInChildren(includeInactive: false, result: activeSources);
         foreach (var source in activeSources)
-            source.StopIfOwnedBy(owner);
+            source.StopIfOwnedBy(owner, fadeTime);
         activeSources.Clear();
     }
 

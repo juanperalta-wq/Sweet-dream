@@ -1,4 +1,4 @@
-﻿using Sirenix.OdinInspector;
+using Sirenix.OdinInspector;
 using Unity.Cinemachine;
 using UnityEngine;
 
@@ -14,44 +14,99 @@ public class CinemachineHeadBob : CinemachineExtension
     private class HeadBobState : VcamExtraStateBase
     {
         public float Weight;
+        public bool WasWalking;
+        // Offset del frame anterior y diferencia que queda por absorber (x lateral, y vertical, z roll).
+        public Vector3 Applied;
+        public Vector3 Residual;
+        public float BreathPhase;
+        public float Exertion;
+        public float StrafeRoll;
+        public float FovBoost;
+        public float AirTime;
+        public float Dip;
+        public float DipVelocity;
     }
 
-    [TabGroup("Referencias")]
-    [Tooltip("Jugador del que se leen velocidad, movimiento y suelo. Si se deja vacío se busca automáticamente.")]
-    [SerializeField] private FirstPersonController player;
+    private const string Tabs = "Tabs";
+    private const string Amplitud = "Tabs/Balanceo/Amplitud";
+    private const string Transicion = "Tabs/Balanceo/Transición";
+    private const string Respiracion = "Tabs/Cuerpo/Respiración";
+    private const string Impacto = "Tabs/Cuerpo/Inclinación y aterrizaje";
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Desactiva el efecto sin quitar el componente (útil para una opción de accesibilidad).")]
+    // ── General (siempre visible) ────────────────────────────────
+    [BoxGroup("General"), LabelText("Activado"), LabelWidth(130), ToggleLeft]
+    [Tooltip("Desactiva el efecto sin quitar el componente (útil como opción de accesibilidad).")]
     [SerializeField] private bool effectEnabled = true;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
+    [BoxGroup("General"), LabelText("Intensidad global"), LabelWidth(130), EnableIf(nameof(effectEnabled))]
     [PropertyRange(0f, 2f)]
     [SerializeField] private float intensity = 1f;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Amplitud vertical en metros (la cabeza sube y baja).")]
-    [PropertyRange(0f, 0.2f)]
+    // ── Balanceo al caminar ──────────────────────────────────────
+    [TabGroup(Tabs, "Balanceo", SdfIconType.ArrowDownUp, TextColor = "cyan")]
+    [BoxGroup(Amplitud), LabelText("Vertical"), LabelWidth(130)]
+    [Tooltip("Cuánto sube y baja la cabeza.")]
+    [PropertyRange(0f, 0.2f), SuffixLabel("m", true)]
     [SerializeField] private float verticalAmplitude = 0.045f;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Amplitud lateral en metros (el balanceo izquierda-derecha).")]
-    [PropertyRange(0f, 0.2f)]
+    [BoxGroup(Amplitud), LabelText("Lateral"), LabelWidth(130)]
+    [PropertyRange(0f, 0.2f), SuffixLabel("m", true)]
     [SerializeField] private float lateralAmplitude = 0.03f;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Inclinación lateral (roll) en grados.")]
-    [PropertyRange(0f, 3f)]
+    [BoxGroup(Amplitud), LabelText("Giro (roll)"), LabelWidth(130)]
+    [PropertyRange(0f, 3f), SuffixLabel("°", true)]
     [SerializeField] private float rollAmplitude = 0.35f;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Por debajo de esta velocidad horizontal no se mueve la cámara.")]
-    [PropertyRange(0f, 2f)]
+    [BoxGroup(Transicion), LabelText("Velocidad mínima"), LabelWidth(130)]
+    [Tooltip("Por debajo de esta velocidad la cámara no se balancea.")]
+    [PropertyRange(0f, 2f), SuffixLabel("m/s", true)]
     [SerializeField] private float minSpeed = 0.1f;
 
-    [TabGroup("Vaiven"), LabelWidth(140)]
-    [Tooltip("Velocidad con la que el efecto entra y sale al empezar/parar de caminar.")]
+    [BoxGroup(Transicion), LabelText("Entrada y salida"), LabelWidth(130)]
+    [Tooltip("Rapidez con la que el efecto aparece y desaparece.")]
     [PropertyRange(0.5f, 30f)]
     [SerializeField] private float blendSpeed = 6f;
+
+    [BoxGroup(Transicion), LabelText("Suavizado al reanudar"), LabelWidth(130)]
+    [Tooltip("Evita el salto de cámara al volver a andar. Menor es más suave.")]
+    [PropertyRange(1f, 30f)]
+    [SerializeField] private float restartSmoothing = 12f;
+
+    // ── Correr ───────────────────────────────────────────────────
+    [TabGroup(Tabs, "Correr", SdfIconType.LightningFill, TextColor = "orange")]
+    [LabelText("Balanceo extra"), LabelWidth(130)]
+    [PropertyRange(1f, 3f), SuffixLabel("x", true)]
+    [SerializeField] private float sprintMultiplier = 1.5f;
+
+    [TabGroup(Tabs, "Correr")]
+    [LabelText("Apertura de visión"), LabelWidth(130)]
+    [PropertyRange(0f, 20f), SuffixLabel("°", true)]
+    [SerializeField] private float sprintFov = 7f;
+
+    // ── Cuerpo ───────────────────────────────────────────────────
+    [TabGroup(Tabs, "Cuerpo", SdfIconType.PersonFill, TextColor = "green")]
+    [BoxGroup(Respiracion), LabelText("Amplitud"), LabelWidth(130)]
+    [PropertyRange(0f, 0.03f), SuffixLabel("m", true)]
+    [SerializeField] private float breathAmplitude = 0.006f;
+
+    [BoxGroup(Respiracion), LabelText("Tiempo hasta agitarse"), LabelWidth(130)]
+    [Tooltip("Segundos corriendo para quedar agitado. Recuperarse tarda el doble.")]
+    [PropertyRange(1f, 20f), SuffixLabel("s", true)]
+    [SerializeField] private float exertionTime = 5f;
+
+    [BoxGroup(Impacto), LabelText("Inclinación lateral"), LabelWidth(130)]
+    [PropertyRange(0f, 5f), SuffixLabel("°", true)]
+    [SerializeField] private float strafeTilt = 1.2f;
+
+    [BoxGroup(Impacto), LabelText("Hundimiento al caer"), LabelWidth(130)]
+    [PropertyRange(0f, 0.4f)]
+    [SerializeField] private float landingDip = 0.14f;
+
+    // ── Referencias ──────────────────────────────────────────────
+    [TabGroup(Tabs, "Referencias", SdfIconType.Link45deg, TextColor = "yellow")]
+    [LabelText("Jugador"), LabelWidth(130)]
+    [InfoBox("Si se deja vacío, se busca automáticamente al iniciar.")]
+    [SerializeField] private FirstPersonController player;
 
     public bool EffectEnabled
     {
@@ -86,14 +141,24 @@ public class CinemachineHeadBob : CinemachineExtension
         if (!effectEnabled || player == null || deltaTime <= 0f)
         {
             extra.Weight = 0f;
+            extra.WasWalking = false;
+            extra.Applied = Vector3.zero;
+            extra.Residual = Vector3.zero;
+            extra.StrafeRoll = 0f;
+            extra.FovBoost = 0f;
+            extra.AirTime = 0f;
+            extra.Dip = 0f;
+            extra.DipVelocity = 0f;
             return;
         }
 
         float speed = player.HorizontalSpeed;
-        bool moving = player.IsWalkingOnGround && speed > minSpeed;
+        bool walking = player.IsWalkingOnGround;
+        bool moving = walking && speed > minSpeed;
+        bool sprinting = player.IsSprinting && speed > minSpeed;
 
         float targetWeight = moving
-            ? Mathf.Clamp01(speed / Mathf.Max(0.01f, player.MoveSpeed))
+            ? Mathf.Clamp01(speed / Mathf.Max(0.01f, player.MoveSpeed)) * (sprinting ? sprintMultiplier : 1f)
             : 0f;
 
         // Interpolación independiente del framerate.
@@ -101,18 +166,66 @@ public class CinemachineHeadBob : CinemachineExtension
         extra.Weight = Mathf.Lerp(extra.Weight, targetWeight, blend);
 
         float weight = extra.Weight * intensity;
-        if (weight < 0.001f) return;
 
         // Cada contacto es un mínimo vertical. El movimiento lateral alterna de pie.
         float phase = player.StepPhase * Mathf.PI;
-        float vertical = -Mathf.Cos(phase * 2f) * verticalAmplitude * weight;
         float sway = Mathf.Cos(phase) * weight;
-        float lateral = sway * lateralAmplitude;
-        float roll = sway * rollAmplitude;
+        Vector3 bob = new Vector3(
+            sway * lateralAmplitude,
+            -Mathf.Cos(phase * 2f) * verticalAmplitude * weight,
+            sway * rollAmplitude);
+
+        // Al reanudar la marcha la fase de pasos se reinicia: se parte de donde estaba la cámara.
+        if (walking && !extra.WasWalking)
+            extra.Residual = extra.Applied - bob;
+        else
+            extra.Residual *= Mathf.Exp(-restartSmoothing * deltaTime);
+
+        extra.WasWalking = walking;
+        extra.Applied = bob + extra.Residual;
+
+        // Respiración: se acelera y se marca más después de correr.
+        extra.Exertion = Mathf.MoveTowards(extra.Exertion, sprinting ? 1f : 0f,
+            deltaTime / (sprinting ? exertionTime : exertionTime * 2f));
+        extra.BreathPhase = Mathf.Repeat(
+            extra.BreathPhase + deltaTime * Mathf.Lerp(0.25f, 0.8f, extra.Exertion) * 2f * Mathf.PI,
+            2f * Mathf.PI);
+        float breath = Mathf.Sin(extra.BreathPhase) * Mathf.Lerp(1f, 3f, extra.Exertion) * intensity;
+
+        // Inclinación del cuerpo al desplazarse de lado.
+        float targetRoll = moving ? -player.MoveInput.x * strafeTilt * intensity : 0f;
+        extra.StrafeRoll = Mathf.Lerp(extra.StrafeRoll, targetRoll, blend);
+
+        // Aterrizaje: un muelle amortiguado hunde la cámara según el tiempo en el aire.
+        if (!player.IsGrounded)
+        {
+            extra.AirTime += deltaTime;
+        }
+        else
+        {
+            if (extra.AirTime > 0.2f)
+                extra.DipVelocity += Mathf.Clamp01(extra.AirTime) * landingDip * 30f * intensity;
+            extra.AirTime = 0f;
+        }
+
+        const float dipStiffness = 12f;
+        float dipStep = Mathf.Min(deltaTime, 0.033f);
+        extra.DipVelocity += (-dipStiffness * dipStiffness * extra.Dip
+            - 2f * dipStiffness * extra.DipVelocity) * dipStep;
+        extra.Dip += extra.DipVelocity * dipStep;
+
+        extra.FovBoost = Mathf.Lerp(extra.FovBoost, sprinting ? sprintFov * intensity : 0f, blend);
+        state.Lens.FieldOfView += extra.FovBoost;
 
         // Offset en espacio local de la cámara (X derecha, Y arriba).
-        Vector3 localOffset = new Vector3(lateral, vertical, 0f);
+        Vector3 localOffset = new Vector3(
+            extra.Applied.x,
+            extra.Applied.y + breath * breathAmplitude - extra.Dip,
+            0f);
         state.PositionCorrection += state.GetFinalOrientation() * localOffset;
-        state.OrientationCorrection *= Quaternion.Euler(0f, 0f, roll);
+
+        // Cabeceo leve: respiración y golpe de cabeza al aterrizar.
+        float pitch = breath * 0.2f + extra.Dip * 25f;
+        state.OrientationCorrection *= Quaternion.Euler(pitch, 0f, extra.Applied.z + extra.StrafeRoll);
     }
 }

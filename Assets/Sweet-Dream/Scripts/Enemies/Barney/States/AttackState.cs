@@ -17,7 +17,7 @@ public class AttackState : IState, IDamageDealer
     {
         Debug.Log("Entrando en estado de ataque");
 
-        enemyController.Agent.isStopped = true;
+        enemyController.StopMoving();
 
         // Empezar con cooldown completo: el primer ataque requiere que el enemigo "se prepare" antes de golpear
         cooldownTimer = enemyController.AttackCooldown;
@@ -36,6 +36,14 @@ public class AttackState : IState, IDamageDealer
         if (enemyController.PlayerTransform != null)
             enemyController.RotateTowards(enemyController.PlayerTransform.position);
 
+        // El giro debe terminar y el jugador estar al alcance antes de atacar.
+        if (!enemyController.IsFacingPlayer(15f)) return;
+        if (!enemyController.CanSeePlayer())
+        {
+            stateMachine.ChangeState(enemyController.ChaseState);
+            return;
+        }
+
         cooldownTimer -= Time.deltaTime;
 
         if (cooldownTimer <= 0f)
@@ -47,7 +55,7 @@ public class AttackState : IState, IDamageDealer
 
     public void Exit()
     {
-        enemyController.Agent.isStopped = false;
+        enemyController.StopMoving();
     }
 
     private void DealDamage()

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
@@ -33,6 +34,8 @@ public class SoundPlayer : MonoBehaviour
             return;
         }
 
+        // Cancela un apagado pendiente del uso anterior.
+        StopAllCoroutines();
         // Evita dobles Invoke si este objeto se reutiliza antes de tiempo.
         CancelInvoke(nameof(ReturnToPool));
         playbackOwner = owner;
@@ -47,10 +50,30 @@ public class SoundPlayer : MonoBehaviour
         Invoke(nameof(ReturnToPool), clip.length - (float)startSample / clip.frequency);
     }
 
-    internal void StopIfOwnedBy(Object owner)
+    internal void StopIfOwnedBy(Object owner, float fadeTime = 0f)
     {
-        if (playbackOwner == owner)
+        if (playbackOwner != owner) return;
+
+        if (fadeTime > 0f && isActiveAndEnabled)
+        {
+            StopAllCoroutines();
+            StartCoroutine(FadeOut(fadeTime));
+        }
+        else
+        {
             ReturnToPool();
+        }
+    }
+
+    private IEnumerator FadeOut(float duration)
+    {
+        float startVolume = audioSource.volume;
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            audioSource.volume = Mathf.Lerp(startVolume, 0f, elapsed / duration);
+            yield return null;
+        }
+        ReturnToPool();
     }
 
     public void ReturnToPool()

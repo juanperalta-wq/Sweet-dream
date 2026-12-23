@@ -41,6 +41,14 @@ public class InteractableDoor : MonoBehaviour, IInteractable
 
     #region Interaccion
 
+    public bool IsOpen => abierta;
+
+    public void OpenDoor()
+    {
+        if (!abierta)
+            Interact();
+    }
+
     public void Interact()
     {
         if (doorFeedback == null || soundFeedback == null)

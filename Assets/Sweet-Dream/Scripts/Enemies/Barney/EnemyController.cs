@@ -1,296 +1,324 @@
 using Sirenix.OdinInspector;
-using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Serialization;
 
+[DisallowMultipleComponent]
+[RequireComponent(typeof(NavMeshAgent))]
 public class EnemyController : MonoBehaviour
 {
-    #region Detection
-    [BoxGroup("Detection")]
-    [MinValue(1)]
-    public float DetectionRange = 50f;
+    [BoxGroup("References"), Required]
+    [SerializeField] private EnemyDetection detection;
 
-    [BoxGroup("Detection")]
-    [Range(0, 360)]
-    public float ViewAngle = 180f;
+    // Datos de las escenas anteriores, empleados al inicializar un detector que aÃºn no existe.
+    [SerializeField, HideInInspector, FormerlySerializedAs("PlayerTransform")]
+    private Transform legacyPlayer;
+    [SerializeField, HideInInspector, FormerlySerializedAs("EyePoint")]
+    private Transform legacyEyePoint;
+    [SerializeField, HideInInspector, FormerlySerializedAs("DetectionRange")]
+    private float legacyDetectionRange = 50f;
+    [SerializeField, HideInInspector, FormerlySerializedAs("ViewAngle")]
+    private float legacyViewAngle = 180f;
+    [SerializeField, HideInInspector, FormerlySerializedAs("MemoryDuration")]
+    private float legacyMemoryDuration = 5f;
+    [SerializeField, HideInInspector, FormerlySerializedAs("ObstacleMask")]
+    private LayerMask legacyObstacleMask;
 
-    [BoxGroup("Detection")]
-    [MinValue(0.5f)]
+    [BoxGroup("Combat"), MinValue(0.5f)]
     public float AttackRange = 2f;
-
-    [BoxGroup("Detection")]
-    [MinValue(0)]
-    public float MemoryDuration = 5f;
-
-    [BoxGroup("Detection")]
-    [Tooltip("Capas que bloquean la visión (paredes, obstáculos). " + "NO incluir la capa del propio enemigo.")]
-    public LayerMask ObstacleMask;
-
-    [BoxGroup("Detection")]
-    [Tooltip("Capa del jugador para el raycast.")]
-    public LayerMask PlayerMask;
-    #endregion
-
-    #region Combat
-    [BoxGroup("Combat")]
-    [MinValue(0.1f)]
+    [BoxGroup("Combat"), MinValue(0.1f)]
     public float AttackCooldown = 1.5f;
-
-    [BoxGroup("Combat")]
-    [MinValue(1)]
+    [BoxGroup("Combat"), MinValue(1)]
     public float AttackDamage = 10f;
-    #endregion
 
-    #region Movement
     [BoxGroup("Movement")]
     public float WalkSpeed = 2f;
-
     [BoxGroup("Movement")]
     public float RunSpeed = 5f;
-
     [BoxGroup("Movement")]
-    [Tooltip("Velocidad de rotación en grados/segundo al girar hacia el jugador.")]
     public float RotationSpeed = 10f;
-    #endregion
+    [BoxGroup("Movement"), Range(30f, 90f)]
+    [SerializeField] private float turnThreshold = 55f;
 
-    #region Patrol
-    [BoxGroup("Patrol")]
-    [Required]
+    [BoxGroup("Patrol"), Required]
     public ZoneNode StartingNode;
-
     [BoxGroup("Patrol")]
     public float NodeWaitTime = 3f;
-
-    [BoxGroup("Patrol")]
-    [Required]
-    public PatrolZone[] PatrolZones;
-
+    [BoxGroup("Patrol"), Required]
+    public PatrolZone[] PatrolZones = System.Array.Empty<PatrolZone>();
     [BoxGroup("Patrol")]
     public int MinNodesPerZone = 2;
-
     [BoxGroup("Patrol")]
     public int MaxNodesPerZone = 5;
-    #endregion
 
-    #region Health
     [BoxGroup("Health")]
     public float MaxHealth = 100f;
-
-    [BoxGroup("Health")]
-    [ReadOnly]
+    [BoxGroup("Health"), ReadOnly]
     public float CurrentHealth;
-    #endregion
-
-    #region References
-    [BoxGroup("References")]
-    [Required]
-    public Transform PlayerTransform;
-
-    [BoxGroup("References")]
-    [Required]
-    public Transform EyePoint;
-
-    [BoxGroup("References")]
-    [ReadOnly]
+    [BoxGroup("References"), ReadOnly]
     public NavMeshAgent Agent;
-    #endregion
 
-    #region Memory
-    [FoldoutGroup("Memory")]
-    [ReadOnly]
-    public Vector3 LastSeenPosition;
+    [BoxGroup("Flashlight"), Range(0.1f, 1f)]
+    public float FlashlightSlowMultiplier = 0.4f;
+    [BoxGroup("Flashlight")]
+    public float FlashlightSlowDuration = 3f;
 
-    [FoldoutGroup("Memory")]
-    [ReadOnly]
-    public float LastTimeSeenPlayer;
-
-    // Dirección (normalizada, plano XZ) hacia la que se movía el jugador la
-    // última vez que lo vimos. Sirve para que la búsqueda continúe "de frente"
-    // en vez de solo mirar la posición puntual donde se perdió.
-    [FoldoutGroup("Memory")]
-    [ReadOnly]
-    public Vector3 LastSeenDirection;
-
-    private bool hasSeenPlayerBefore = false;
-    #endregion
-
-    #region State Machine
     public StateMachine StateMachine;
-
     public RoamState RoamState;
     public ChaseState ChaseState;
     public SearchState SearchState;
     public AttackState AttackState;
     public DeadState DeadState;
-    #endregion
 
-    // Puerta cercana detectada durante la navegación
-    // Los estados pueden consultar esto para decidir si abrir una puerta.
-    [HideInInspector]
-    public IDoor NearbyDoor;
+    [HideInInspector] public IDoor NearbyDoor;
+
+    public EnemyDetection Detection => detection;
+    public Transform PlayerTransform => detection != null ? detection.PlayerTransform : legacyPlayer;
+    public Transform EyePoint => detection != null ? detection.EyePoint : legacyEyePoint;
+    public Vector3 LastSeenPosition => detection != null ? detection.LastSeenPosition : Vector3.zero;
+    public Vector3 LastSeenDirection => detection != null ? detection.LastSeenDirection : Vector3.zero;
+    public float LastTimeSeenPlayer => detection != null ? detection.LastTimeSeenPlayer : 0f;
+    public bool IsDead => StateMachine != null && StateMachine.CurrentState == DeadState;
+    public bool IsTurning => enemyAnimator != null && enemyAnimator.IsTurning;
+    public float CurrentSpeed => CanNavigate && !Agent.isStopped ? Agent.velocity.magnitude : 0f;
+
+    [BoxGroup("Debug"), ShowInInspector, ReadOnly]
+    public string CurrentState => StateMachine?.CurrentState?.GetType().Name ?? "Sin inicializar";
+
+    private EnemyAnimator enemyAnimator;
+    private bool movementRequested;
+    private bool controlsRotation;
+    private bool previousUpdateRotation;
+    private bool facingRequested;
+    private Quaternion facingTarget;
+    private float facingSmoothing;
+    private float baseAgentSpeed;
+    private float speedMultiplier = 1f;
+    private float slowUntil;
+
+    private bool CanNavigate => Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh;
+    private bool CanAnimateTurns => enemyAnimator != null && enemyAnimator.isActiveAndEnabled && enemyAnimator.SupportsTurns;
 
     private void Awake()
     {
         Agent = GetComponent<NavMeshAgent>();
+        enemyAnimator = GetComponentInChildren<EnemyAnimator>();
 
-        if (Agent == null)
-            Debug.LogError("EnemyController necesita un NavMeshAgent.");
+        if (detection == null)
+            detection = GetComponent<EnemyDetection>();
 
-        // Si no se asignó ninguna capa de obstáculos, usar Default como fallback
-        if (ObstacleMask == 0)
-            ObstacleMask = LayerMask.GetMask("Default");
+        if (detection == null)
+        {
+            detection = gameObject.AddComponent<EnemyDetection>();
+            detection.ConfigureLegacy(legacyPlayer, legacyEyePoint, legacyDetectionRange,
+                                      legacyViewAngle, legacyMemoryDuration, legacyObstacleMask);
+        }
     }
+
     private void Start()
     {
+        if (!CanNavigate || StartingNode == null || StartingNode.Zone == null ||
+            PatrolZones == null || PatrolZones.Length == 0)
+        {
+            Debug.LogWarning("EnemyController necesita un NavMesh vÃ¡lido y una zona de patrulla con nodo inicial.", this);
+            enabled = false;
+            return;
+        }
+
         CurrentHealth = MaxHealth;
-
         StateMachine = new StateMachine();
-
         RoamState = new RoamState(StateMachine, this);
         ChaseState = new ChaseState(StateMachine, this);
         SearchState = new SearchState(StateMachine, this);
         AttackState = new AttackState(StateMachine, this);
         DeadState = new DeadState(StateMachine, this);
-
         StateMachine.Initialize(RoamState);
     }
 
     private void Update()
     {
+        if (StateMachine == null || IsDead || !CanNavigate)
+            return;
+
         if (speedMultiplier != 1f && Time.time >= slowUntil)
         {
             speedMultiplier = 1f;
             Agent.speed = baseAgentSpeed;
         }
 
+        facingRequested = false;
         StateMachine.Update();
+
+        if (!IsDead && CanNavigate)
+            UpdateNavigationFacing();
     }
+
     public void MoveTo(Vector3 destination)
     {
-        Agent.isStopped = false;
+        if (!CanNavigate) return;
+
+        movementRequested = true;
+        if (!Agent.hasPath || IsTurning)
+            SetAgentStopped(true);
+
         Agent.SetDestination(destination);
     }
 
     public void StopMoving()
     {
+        movementRequested = false;
+        if (!CanNavigate) return;
+
         Agent.ResetPath();
-        Agent.isStopped = true;
+        SetAgentStopped(true);
     }
 
     public bool HasReachedDestination()
     {
-        return !Agent.pathPending && Agent.remainingDistance <= Agent.stoppingDistance;
+        return CanNavigate && !IsTurning && !Agent.pathPending &&
+            (!Agent.hasPath || Agent.remainingDistance <= Agent.stoppingDistance);
     }
+
     public void RotateTowards(Vector3 target)
     {
-        Vector3 direction = (target - transform.position).normalized;
-        direction.y = 0f;
-
-        if (direction == Vector3.zero) return;
-
-        Quaternion desired = Quaternion.LookRotation(direction);
-        transform.rotation = Quaternion.Slerp(transform.rotation, desired, RotationSpeed * Time.deltaTime);
-    }
-    public float DistanceToPlayer()
-    {
-        if (PlayerTransform == null) return Mathf.Infinity;
-        return Vector3.Distance(transform.position, PlayerTransform.position);
+        Vector3 direction = Vector3.ProjectOnPlane(target - transform.position, Vector3.up);
+        if (direction.sqrMagnitude > 0.0001f)
+            RequestFacing(Quaternion.LookRotation(direction), RotationSpeed);
     }
 
-    public bool CanSeePlayer()
+    public void RequestFacing(Quaternion target, float smoothing)
     {
-        if (PlayerTransform == null || EyePoint == null) return false;
+        facingRequested = true;
+        facingTarget = target;
+        facingSmoothing = smoothing;
+    }
 
-        Vector3 origin = EyePoint.position;
-        Vector3 target = PlayerTransform.position + Vector3.up * 1f;
-        Vector3 direction = (target - origin).normalized;
-        float distance = Vector3.Distance(origin, target);
+    public bool IsFacingPlayer(float tolerance)
+    {
+        if (PlayerTransform == null || IsTurning) return false;
 
-        // Fuera de rango
-        if (distance > DetectionRange)
+        Vector3 direction = Vector3.ProjectOnPlane(PlayerTransform.position - transform.position, Vector3.up);
+        return direction.sqrMagnitude <= 0.0001f || Vector3.Angle(transform.forward, direction) <= tolerance;
+    }
+
+private void UpdateNavigationFacing()
+    {
+        if (CanAnimateTurns && !controlsRotation)
         {
-            Debug.DrawLine(origin, origin + direction * DetectionRange, Color.grey);
-            return false;
+            previousUpdateRotation = Agent.updateRotation;
+            Agent.updateRotation = false;
+            controlsRotation = true;
+        }
+        else if (!CanAnimateTurns && controlsRotation)
+        {
+            Agent.updateRotation = previousUpdateRotation;
+            controlsRotation = false;
         }
 
-        // Fuera del ángulo de visión
-        float angle = Vector3.Angle(transform.forward, direction);
-        if (angle > ViewAngle * 0.5f) return false;
-
-        // Raycast SOLO contra obstáculos hasta la distancia exacta al jugador.
-        // Si nada lo bloquea, visible. Ya no depende del tag ni de PlayerMask.
-        if (Physics.Raycast(origin, direction, out RaycastHit hit, distance, ObstacleMask))
+        if (CanAnimateTurns && IsTurning)
         {
-            // Algo bloqueó el camino antes de llegar al jugador
-            Debug.DrawLine(origin, hit.point, Color.red);
-            return false;
+            SetAgentStopped(true);
+            return;
         }
 
-        // Camino libre, jugador detectado
-        Vector3 newSeenPosition = PlayerTransform.position;
-
-        if (hasSeenPlayerBefore)
+        if (facingRequested)
         {
-            Vector3 moveDelta = newSeenPosition - LastSeenPosition;
-            moveDelta.y = 0f;
-
-            // Solo actualizamos la dirección si el movimiento es significativo,
-            // para evitar que pequeños jitters de posición generen direcciones falsas
-            if (moveDelta.sqrMagnitude > 0.04f) // ~0.2m
-                LastSeenDirection = moveDelta.normalized;
+            SetAgentStopped(true);
+            Face(facingTarget, facingSmoothing);
+            return;
         }
 
-        LastSeenPosition = newSeenPosition;
-        LastTimeSeenPlayer = Time.time;
-        hasSeenPlayerBefore = true;
+        // Mientras se recalcula la ruta, el agente sigue avanzando por la anterior.
+        if (!movementRequested || (Agent.pathPending && !Agent.hasPath))
+        {
+            SetAgentStopped(true);
+            return;
+        }
 
-        Debug.DrawLine(origin, target, Color.green);
+        if (CanAnimateTurns && Agent.hasPath && Agent.remainingDistance > Agent.stoppingDistance)
+        {
+            Vector3 direction = Vector3.ProjectOnPlane(Agent.steeringTarget - transform.position, Vector3.up);
+            // Si ya va corriendo, gira sin detenerse; la animaciÃ³n de giro es solo para arrancar o caminar.
+            bool running = !Agent.isStopped && Agent.velocity.magnitude > WalkSpeed;
+            if (direction.sqrMagnitude > 0.0025f &&
+                !Face(Quaternion.LookRotation(direction), running ? RotationSpeed : 0f, !running))
+                return;
+        }
+
+        SetAgentStopped(false);
+    }
+
+private bool Face(Quaternion target, float smoothing, bool allowTurnAnimation = true)
+    {
+        if (allowTurnAnimation && CanAnimateTurns)
+        {
+            float angle = Vector3.SignedAngle(transform.forward, target * Vector3.forward, Vector3.up);
+            if (Mathf.Abs(angle) >= turnThreshold)
+            {
+                SetAgentStopped(true);
+                enemyAnimator.TryStartTurn(angle);
+                return false;
+            }
+        }
+
+        transform.rotation = smoothing > 0f
+            ? Quaternion.Slerp(transform.rotation, target, smoothing * Time.deltaTime)
+            : Quaternion.RotateTowards(transform.rotation, target, Agent.angularSpeed * Time.deltaTime);
         return true;
     }
 
-    public bool RemembersPlayer()
+    private void SetAgentStopped(bool stopped)
     {
-        return Time.time - LastTimeSeenPlayer <= MemoryDuration;
+        if (Agent.isStopped == stopped) return;
+
+        Agent.isStopped = stopped;
+        if (stopped)
+            Agent.velocity = Vector3.zero;
     }
+
+    public float DistanceToPlayer()
+    {
+        return PlayerTransform != null ? Vector3.Distance(transform.position, PlayerTransform.position) : Mathf.Infinity;
+    }
+
+    public bool CanSeePlayer() => detection != null && detection.isActiveAndEnabled && detection.CanSeePlayer();
+    public bool RemembersPlayer() => detection != null && detection.RemembersPlayer();
+
     public void TryOpenNearbyDoor()
     {
         if (NearbyDoor != null)
             NearbyDoor.Open(transform);
     }
+
     public void TakeDamage(float damage)
     {
-        if (StateMachine.CurrentState == DeadState) return; // ya muerto
+        if (IsDead || StateMachine == null) return;
 
         CurrentHealth -= damage;
-
-        if (CurrentHealth <= 0)
+        if (CurrentHealth <= 0f)
         {
-            CurrentHealth = 0;
+            CurrentHealth = 0f;
+            if (enemyAnimator != null)
+            {
+                enemyAnimator.CancelTurn();
+                enemyAnimator.SetAnimation("Idle", EnemyAnimator.IdleHash);
+            }
             StateMachine.ChangeState(DeadState);
         }
     }
 
-    #region Flashlight Slow
-    [BoxGroup("Flashlight")]
-    [Range(0.1f, 1f)]
-    public float FlashlightSlowMultiplier = 0.4f;
-
-    [BoxGroup("Flashlight")]
-    public float FlashlightSlowDuration = 3f;
-
-    private float baseAgentSpeed;
-    private float speedMultiplier = 1f;
-    private float slowUntil;
-
     public void SetAgentSpeed(float speed)
     {
+        if (Mathf.Approximately(speed, baseAgentSpeed) && Mathf.Approximately(Agent.speed, speed * speedMultiplier))
+            return;
+
         baseAgentSpeed = speed;
         Agent.speed = baseAgentSpeed * speedMultiplier;
     }
 
     public void OnFlashlightHit()
     {
-        if (StateMachine.CurrentState == DeadState) return;
+        if (IsDead || StateMachine == null || !CanNavigate) return;
 
         slowUntil = Time.time + FlashlightSlowDuration;
         if (speedMultiplier == FlashlightSlowMultiplier) return;
@@ -298,23 +326,23 @@ public class EnemyController : MonoBehaviour
         speedMultiplier = FlashlightSlowMultiplier;
         Agent.speed = baseAgentSpeed * speedMultiplier;
     }
-    #endregion
+
+    private void OnDisable()
+    {
+        if (enemyAnimator != null)
+            enemyAnimator.CancelTurn();
+
+        if (controlsRotation && Agent != null)
+            Agent.updateRotation = previousUpdateRotation;
+
+        controlsRotation = false;
+        if (CanNavigate)
+            SetAgentStopped(true);
+    }
+
     private void OnDrawGizmosSelected()
     {
-        // Rango de detección
-        Gizmos.color = Color.blue;
-        Gizmos.DrawWireSphere(transform.position, DetectionRange);
-
-        // Rango de ataque
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, AttackRange);
-
-        // Ángulo de visión
-        Vector3 left = Quaternion.Euler(0, -ViewAngle / 2, 0) * transform.forward;
-        Vector3 right = Quaternion.Euler(0, ViewAngle / 2, 0) * transform.forward;
-
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawRay(transform.position, left * DetectionRange);
-        Gizmos.DrawRay(transform.position, right * DetectionRange);
     }
 }

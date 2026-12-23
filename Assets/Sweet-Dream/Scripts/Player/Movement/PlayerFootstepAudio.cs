@@ -9,6 +9,11 @@ public sealed class PlayerFootstepAudio : MonoBehaviour
     [SerializeField, Tooltip("Tiempo de inicio en milisegundos para cada clip, en el mismo orden.")]
     private float[] clipStartMilliseconds;
 
+    [SerializeField, Range(0f, 1f)] private float walkVolume = 0.6f;
+    [SerializeField, Range(0f, 1f)] private float sprintVolume = 1f;
+    [SerializeField, Min(0f), Tooltip("Segundos que tarda en apagarse el paso al soltar el movimiento.")]
+    private float releaseFadeTime = 0.025f;
+
     private FirstPersonController controller;
     private int lastClipIndex = -1;
 
@@ -42,7 +47,7 @@ public sealed class PlayerFootstepAudio : MonoBehaviour
     private void StopFootsteps()
     {
         if (musicPool != null)
-            musicPool.StopAudio(this);
+            musicPool.StopAudio(this, releaseFadeTime);
     }
 
     private void PlayFootstep(float speed)
@@ -71,6 +76,7 @@ public sealed class PlayerFootstepAudio : MonoBehaviour
             ? clipStartMilliseconds[index]
             : 0f;
         int startSample = Mathf.RoundToInt(startMilliseconds * 0.001f * clip.frequency);
-        musicPool.PlayAudio(clip, startSample, this);
+        float volume = controller.IsSprinting ? sprintVolume : walkVolume;
+        musicPool.PlayAudio(clip, startSample, this, volume);
     }
 }

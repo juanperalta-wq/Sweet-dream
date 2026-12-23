@@ -55,7 +55,7 @@ public class RoamState : IState
 
         targetNodesToVisit = Random.Range(enemyController.MinNodesPerZone, enemyController.MaxNodesPerZone + 1);
 
-        enemyController.Agent.SetDestination(currentNode.transform.position);
+        enemyController.MoveTo(currentNode.transform.position);
         waitTimer = enemyController.NodeWaitTime;
     }
 
@@ -80,7 +80,7 @@ public class RoamState : IState
     }
     public void Exit()
     {
-        enemyController.Agent.ResetPath();
+        enemyController.StopMoving();
     }
 
     // Busca el nodo alcanzable más cercano a la posición actual del enemigo,
@@ -149,7 +149,7 @@ public class RoamState : IState
         previousNode = currentNode;
         currentNode = nextNode;
 
-        enemyController.Agent.SetDestination(currentNode.transform.position);
+        enemyController.MoveTo(currentNode.transform.position);
         Debug.Log("Moviéndose hacia: " + currentNode.name);
     }
 
@@ -179,7 +179,7 @@ public class RoamState : IState
 
         targetNodesToVisit = Random.Range(enemyController.MinNodesPerZone, enemyController.MaxNodesPerZone + 1);
 
-        enemyController.Agent.SetDestination(currentNode.transform.position);
+        enemyController.MoveTo(currentNode.transform.position);
         Debug.Log("Cambiando a zona: " + currentZone.name);
     }
 

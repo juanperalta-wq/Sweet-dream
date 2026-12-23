@@ -58,7 +58,7 @@ public class SearchState : IState
         Debug.Log("Buscando al jugador activamente...");
 
         enemyController.SetAgentSpeed(enemyController.WalkSpeed * 1.3f);
-        enemyController.Agent.SetDestination(enemyController.LastSeenPosition);
+        enemyController.MoveTo(enemyController.LastSeenPosition);
         searchTimer = searchDuration;
         lookStepIndex = 0;
         lookInterval = 1f;
@@ -104,7 +104,8 @@ public class SearchState : IState
 
         if (!enemyController.HasReachedDestination())
         {
-            CheckIfStuck();
+            if (!enemyController.IsTurning)
+                CheckIfStuck();
             return;
         }
 
@@ -113,7 +114,7 @@ public class SearchState : IState
 
     public void Exit()
     {
-        enemyController.Agent.ResetPath();
+        enemyController.StopMoving();
     }
 
     // Cuanto mas tiempo pasa sin encontrar al jugador, mas nervioso se mueve
@@ -145,7 +146,7 @@ public class SearchState : IState
 
         Quaternion target = baseRotation * Quaternion.Euler(0f, lookAngles[lookStepIndex], 0f);
 
-        enemyController.transform.rotation = Quaternion.Slerp(enemyController.transform.rotation, target, LookRotationSpeed * Time.deltaTime);
+        enemyController.RequestFacing(target, LookRotationSpeed);
 
         if (Quaternion.Angle(enemyController.transform.rotation, target) < LookAngleThreshold)
         {
@@ -204,7 +205,7 @@ public class SearchState : IState
         }
 
         recentlySearched[target] = Time.time;
-        enemyController.Agent.SetDestination(target.transform.position);
+        enemyController.MoveTo(target.transform.position);
         Debug.Log("Search: yendo a nodo - " + target.name);
     }
 

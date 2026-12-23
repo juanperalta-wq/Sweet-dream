@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Sirenix.OdinInspector;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -13,47 +13,85 @@ public class FirstPersonController : MonoBehaviour
     // El primer contacto llega tras un cuarto de paso.
     private const float InitialStepPhase = StepsPerCycle - 0.25f;
 
-    [TabGroup("Referencias"), Required]
-    [SerializeField] private CharacterController controller;
+    private const string Tabs = "Tabs";
+    private const string Velocidad = "Tabs/Movimiento/Velocidad";
+    private const string Inercia = "Tabs/Movimiento/Inercia";
+    private const string Fisica = "Tabs/Movimiento/Salto y empuje";
 
-    [TabGroup("Referencias"), Required]
-    [SerializeField] private CinemachineCamera characterCamera;
+    // ── Movimiento ───────────────────────────────────────────────
+    [TabGroup(Tabs, "Movimiento", SdfIconType.LightningFill, TextColor = "orange")]
+    [BoxGroup(Velocidad), LabelText("Caminar"), LabelWidth(120)]
+    [PropertyRange(0.1f, 10f), SuffixLabel("m/s", true)]
+    [SerializeField] private float moveSpeed = 3f;
 
-    [TabGroup("Movimiento"), LabelWidth(110)]
-    [PropertyRange(0.1f, 20f)]
-    [SerializeField] private float sprintSpeed = 10f;
+    [BoxGroup(Velocidad), LabelText("Correr"), LabelWidth(120)]
+    [PropertyRange(0.1f, 20f), SuffixLabel("m/s", true)]
+    [InfoBox("Correr debería ser más rápido que caminar.", InfoMessageType.Warning, "@sprintSpeed <= moveSpeed")]
+    [SerializeField] private float sprintSpeed = 5f;
 
-    [TabGroup("Movimiento"), LabelWidth(110)]
-    [PropertyRange(0.1f, 10f)]
-    [SerializeField] private float moveSpeed = 5f;
+    [BoxGroup(Inercia), LabelText("Arranque"), LabelWidth(120)]
+    [Tooltip("Metros por segundo que gana cada segundo al arrancar.")]
+    [PropertyRange(1f, 40f), SuffixLabel("m/s²", true)]
+    [SerializeField] private float acceleration = 8f;
 
-    [TabGroup("Movimiento"), LabelWidth(110)]
+    [BoxGroup(Inercia), LabelText("Frenado"), LabelWidth(120)]
+    [Tooltip("Metros por segundo que pierde cada segundo al frenar.")]
+    [PropertyRange(1f, 40f), SuffixLabel("m/s²", true)]
+    [SerializeField] private float deceleration = 16f;
+
+    [BoxGroup(Fisica), LabelText("Fuerza de salto"), LabelWidth(120)]
     [PropertyRange(0.1f, 20f)]
     [SerializeField] private float jumpForce = 10f;
 
-    [TabGroup("Movimiento"), LabelWidth(110)]
-    [Range(1, 10)]
+    [BoxGroup(Fisica), LabelText("Fuerza de empuje"), LabelWidth(120)]
+    [PropertyRange(1f, 10f)]
     [SerializeField] private float pushForce = 4f;
 
-    [TabGroup("Debug"), ReadOnly]
-    [SerializeField] private Vector2 moveInput;
-
-    [TabGroup("Debug"), ReadOnly]
-    [SerializeField] private float verticalVelocity;
-
-    [TabGroup("Debug"), ReadOnly]
-    [SerializeField] private bool isGrounded;
-
-    [TabGroup("Interaccion"), LabelWidth(110)]
+    // ── Interacción ──────────────────────────────────────────────
+    [TabGroup(Tabs, "Interacción", SdfIconType.HandIndexFill, TextColor = "cyan")]
+    [LabelText("Capas"), LabelWidth(120)]
     [SerializeField] private LayerMask Interactable;
 
-    [TabGroup("Interaccion")]
+    [TabGroup(Tabs, "Interacción")]
+    [LabelText("Alcance"), LabelWidth(120), MinValue(0f), SuffixLabel("m", true)]
     [SerializeField] private float distancia = 2f;
 
-    [TabGroup("Audio")]
-    [PropertyRange(0.1f, 10f)]
+    // ── Audio ────────────────────────────────────────────────────
+    [TabGroup(Tabs, "Audio", SdfIconType.VolumeUpFill, TextColor = "green")]
+    [LabelText("Distancia por paso"), LabelWidth(120)]
+    [PropertyRange(0.1f, 10f), SuffixLabel("m", true)]
     [SerializeField] private float stepDistance = 2f;
 
+    // ── Referencias ──────────────────────────────────────────────
+    [TabGroup(Tabs, "Referencias", SdfIconType.Link45deg, TextColor = "yellow")]
+    [Required, LabelText("Character Controller"), LabelWidth(140)]
+    [SerializeField] private CharacterController controller;
+
+    [TabGroup(Tabs, "Referencias")]
+    [Required, LabelText("Cámara"), LabelWidth(140)]
+    [SerializeField] private CinemachineCamera characterCamera;
+
+    // ── Estado en tiempo real ────────────────────────────────────
+    [TabGroup(Tabs, "Estado", SdfIconType.BugFill, TextColor = "red")]
+    [ShowInInspector, LabelText("Velocidad actual"), LabelWidth(120)]
+    [ProgressBar(0, "@sprintSpeed", ColorGetter = "@isSprinting ? new Color(1f, 0.55f, 0.1f) : new Color(0.3f, 0.75f, 0.4f)")]
+    public float HorizontalSpeed => horizontalSpeed;
+
+    [TabGroup(Tabs, "Estado")]
+    [ShowInInspector, LabelText("Moviéndose"), LabelWidth(120)]
+    public bool IsMoving => moveInput.sqrMagnitude > MoveDeadzoneSqr;
+
+    [TabGroup(Tabs, "Estado"), LabelText("En el suelo"), LabelWidth(120), ReadOnly]
+    [SerializeField] private bool isGrounded;
+
+    [TabGroup(Tabs, "Estado"), LabelText("Entrada"), LabelWidth(120), ReadOnly]
+    [SerializeField] private Vector2 moveInput;
+
+    [TabGroup(Tabs, "Estado"), LabelText("Velocidad vertical"), LabelWidth(120), ReadOnly]
+    [SerializeField] private float verticalVelocity;
+
+    // Velocidad en el plano relativa a la mirada (x lateral, y adelante): girar la cámara no patina.
+    private Vector2 localVelocity;
     private Transform cameraTransform;
     private float stepPhase = InitialStepPhase;
     private float horizontalSpeed;
@@ -95,6 +133,7 @@ public class FirstPersonController : MonoBehaviour
         isSprinting = false;
         HandleMove(Vector2.zero);
         walkingOnGround = false;
+        localVelocity = Vector2.zero;
     }
 
     private void Update()
@@ -130,8 +169,10 @@ public class FirstPersonController : MonoBehaviour
             cameraForward = transform.forward;
         }
 
-        float currentSpeed = MoveSpeed;
-        Vector3 horizontalVelocity = (cameraForward * moveInput.y + transform.right * moveInput.x) * currentSpeed;
+        Vector2 targetVelocity = IsMoving ? moveInput * MoveSpeed : Vector2.zero;
+        float rate = targetVelocity.sqrMagnitude > localVelocity.sqrMagnitude ? acceleration : deceleration;
+        localVelocity = Vector2.MoveTowards(localVelocity, targetVelocity, rate * Time.deltaTime);
+        Vector3 horizontalVelocity = cameraForward * localVelocity.y + transform.right * localVelocity.x;
 
         verticalVelocity += Physics.gravity.y * Time.deltaTime;
 
@@ -236,11 +277,5 @@ public class FirstPersonController : MonoBehaviour
     // Cada entero representa un contacto y el ciclo alterna ambos pies.
     public float StepPhase => stepPhase;
     public bool IsWalkingOnGround => walkingOnGround;
-
-    [ShowInInspector, ReadOnly, TabGroup("Debug")]
-    public float HorizontalSpeed => horizontalSpeed;
-
-    [ShowInInspector, ReadOnly, TabGroup("Debug")]
-    public bool IsMoving => moveInput.sqrMagnitude > MoveDeadzoneSqr;
     #endregion
 }

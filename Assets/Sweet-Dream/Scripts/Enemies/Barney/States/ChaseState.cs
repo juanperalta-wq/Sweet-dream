@@ -31,11 +31,12 @@ public class ChaseState : IState
         Debug.Log("Persiguiendo al jugador");
 
         enemyController.SetAgentSpeed(enemyController.RunSpeed);
-        enemyController.Agent.isStopped = false;
 
-        enemyController.Agent.SetDestination(enemyController.PlayerTransform.position);
-
-        lastKnownDestination = enemyController.PlayerTransform.position;
+        Transform player = enemyController.PlayerTransform;
+        lastKnownDestination = enemyController.RemembersPlayer()
+            ? enemyController.LastSeenPosition
+            : (player != null ? player.position : enemyController.transform.position);
+        enemyController.MoveTo(lastKnownDestination);
         lastPosition = enemyController.transform.position;
         lostSightTimer = 0f;
         stuckTimer = 0f;
@@ -47,13 +48,14 @@ public class ChaseState : IState
         float distance = enemyController.DistanceToPlayer();
 
         // Entrar en ataque 
-        if (distance <= enemyController.AttackRange)
+        bool visible = enemyController.CanSeePlayer();
+        if (distance <= enemyController.AttackRange && visible)
         {
             stateMachine.ChangeState(enemyController.AttackState);
             return;
         }
 
-        if (enemyController.CanSeePlayer())
+        if (visible)
         {
             // Ve al jugador, resetear timer y actualizar destino
             lostSightTimer = 0f;
@@ -65,7 +67,7 @@ public class ChaseState : IState
             if (moved > DestinationUpdateThreshold)
             {
                 lastKnownDestination = enemyController.PlayerTransform.position;
-                enemyController.Agent.SetDestination(lastKnownDestination);
+                enemyController.MoveTo(lastKnownDestination);
             }
 
             ResetStuckTimer();
@@ -73,6 +75,9 @@ public class ChaseState : IState
         else
         {
             // No ve al jugador, contar tiempo
+            // Durante el giro el cono de vision sigue cambiando. No perder el rastro por esa pausa.
+            if (enemyController.IsTurning) return;
+
             lostSightTimer += Time.deltaTime;
 
             // Seguir yendo a la última posición conocida
@@ -81,7 +86,7 @@ public class ChaseState : IState
                 (!agent.hasPath || agent.pathStatus != UnityEngine.AI.NavMeshPathStatus.PathComplete))
             {
                 nextPathRetry = Time.time + StuckInterval;
-                agent.SetDestination(lastKnownDestination);
+                enemyController.MoveTo(lastKnownDestination);
             }
 
             CheckIfStuck();
@@ -97,7 +102,7 @@ public class ChaseState : IState
 
     public void Exit()
     {
-        enemyController.Agent.ResetPath();
+        enemyController.StopMoving();
     }
 
     private void CheckIfStuck()

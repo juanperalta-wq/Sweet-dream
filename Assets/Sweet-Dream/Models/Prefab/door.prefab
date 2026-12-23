@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 457060439795117312}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.4482998, y: 0.01639998, z: -1.1010002}
+  m_LocalPosition: {x: -0.4545, y: 0.01639998, z: -1.1010002}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -61,7 +61,7 @@ Transform:
   m_GameObject: {fileID: 2922329266989481408}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.009000003, y: -0.04900027, z: -0.01900006}
+  m_LocalPosition: {x: -0.002799809, y: -0.049000263, z: -0.019001007}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -498,7 +498,7 @@ MonoBehaviour:
           ButtonText: Automatic Shaker Setup
         Owner: {fileID: 7426315619722574526}
         DebugActive: 0
-        Sfx: {fileID: 8300000, guid: 9b21e395381444346b663098140a76bd, type: 3}
+        Sfx: {fileID: 8300000, guid: 8dfb58efff1e4111ac7e6e352cc17a3b, type: 3}
         RandomSfx: []
         TestPlayButton:
           ButtonText: Debug Play Sound
@@ -623,7 +623,7 @@ MonoBehaviour:
           ButtonText: Automatic Shaker Setup
         Owner: {fileID: 7426315619722574526}
         DebugActive: 0
-        Sfx: {fileID: 8300000, guid: 3df65520f063d8649b462a46f32d4ab1, type: 3}
+        Sfx: {fileID: 8300000, guid: 785f78e6c01c44d887f5bf0cfd184df8, type: 3}
         RandomSfx: []
         TestPlayButton:
           ButtonText: Debug Play Sound
@@ -1101,7 +1101,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8807856641214056602}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071068}
+  m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: -0.45428333, y: 1.6200004, z: 4.6401415}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1111,4 +1111,4 @@ Transform:
   - {fileID: 2870671287402998092}
   - {fileID: 7726754824013416002}
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -90, y: 0, z: 0}

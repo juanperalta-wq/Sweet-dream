@@ -1,48 +1,22 @@
 using UnityEngine;
 
-public class BarneyAnimator : MonoBehaviour
+// Compatibilidad con los prototipos que todavía utilizan BarneyController.
+public class BarneyAnimator : EnemyLocomotionAnimator
 {
     [SerializeField] private BarneyController controller;
-    private Animator anim;
+    [SerializeField, HideInInspector] private float turnYaw;
 
-    private string currentAnim;
+    protected override Transform ActorRoot => controller != null ? controller.transform : null;
+    protected override bool ActorActive => controller != null && controller.isActiveAndEnabled;
+    protected override float ActorSpeed => controller.CurrentSpeed;
+    protected override float RunThreshold => controller.RunSpeed * 0.5f;
+    protected override float TurnYaw { get => turnYaw; set => turnYaw = value; }
 
-    public static readonly int IdleHash = Animator.StringToHash("Idle");
-    public static readonly int WalkHash = Animator.StringToHash("Walk");
-    public static readonly int RunHash = Animator.StringToHash("Run");
-
-    private void Start()
+    protected override void Awake()
     {
-        anim = GetComponentInChildren<Animator>();
-    }
+        if (controller == null)
+            controller = GetComponentInParent<BarneyController>();
 
-    private void Update()
-    {
-        Animations();
+        base.Awake();
     }
-
-    #region Animations
-    public void Animations()
-    {
-        if (controller.CurrentSpeed < 0.1f)
-            SetAnimation("Idle", IdleHash);
-        else if (controller.CurrentSpeed >= controller.RunSpeed * 0.5f)
-            SetAnimation("Run", RunHash);
-        else
-            SetAnimation("Walk", WalkHash);
-    }
-    #endregion
-
-    #region SetAnimation
-    public void SetAnimation(string state, int hash)
-    {
-        if (currentAnim == state) return;
-        currentAnim = state;
-
-        anim.ResetTrigger(IdleHash);
-        anim.ResetTrigger(WalkHash);
-        anim.ResetTrigger(RunHash);
-        anim.SetTrigger(hash);
-    }
-    #endregion
 }
