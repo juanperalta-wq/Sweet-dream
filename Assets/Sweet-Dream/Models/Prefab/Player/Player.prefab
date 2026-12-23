@@ -236,12 +236,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
   sanity: 100
   drainAmount: 0.5
-  maxHits: 3
+  maxHealth: 30
+  healthRegenPerSecond: 2
+  regenDelay: 4
   invincibilityTime: 1
   postProcessVolume: {fileID: 5451553940917767620}
   sanityScareAt50: {fileID: 4255959699336954796}
   sanityScareAt25: {fileID: 4255959699336954796}
   damageFeedback: {fileID: 1446207735925367902}
+  damageVolume: {fileID: 8998071282295815483}
   gameOverFeedback: {fileID: 0}
   TargetProgressBar: {fileID: 0}
 --- !u!114 &7956196897006216445
@@ -455,7 +458,7 @@ MonoBehaviour:
     - rid: 8160215255158095950
       type: {class: MMF_Vignette_URP, ns: MoreMountains.FeedbacksForThirdParty, asm: MoreMountains.Tools}
       data:
-        Active: 1
+        Active: 0
         UniqueID: 534620527
         Label: Vignette URP
         OriginalLabel: Vignette URP
@@ -731,7 +734,7 @@ MonoBehaviour:
     - rid: 8160215337900703828
       type: {class: MMF_ChromaticAberration_URP, ns: MoreMountains.FeedbacksForThirdParty, asm: MoreMountains.Tools}
       data:
-        Active: 1
+        Active: 0
         UniqueID: 2103228101
         Label: Chromatic Aberration URP
         OriginalLabel: Chromatic Aberration URP
@@ -923,7 +926,7 @@ MonoBehaviour:
     - rid: 8160215337900703830
       type: {class: MMF_LensDistortion_URP, ns: MoreMountains.FeedbacksForThirdParty, asm: MoreMountains.Tools}
       data:
-        Active: 1
+        Active: 0
         UniqueID: 1428459633
         Label: Lens Distortion URP
         OriginalLabel: Lens Distortion URP
@@ -1099,7 +1102,7 @@ MonoBehaviour:
     - rid: 8160215337900703831
       type: {class: MMF_FilmGrain_URP, ns: MoreMountains.FeedbacksForThirdParty, asm: MoreMountains.Tools}
       data:
-        Active: 1
+        Active: 0
         UniqueID: -1189560519
         Label: Film Grain URP
         OriginalLabel: Film Grain URP

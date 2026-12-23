@@ -74,6 +74,6 @@ public class RusherState : IState
         // principal. Si prefieres que solo asuste (sin quitar una vida), cambia esto
         // por un feedback propio de sanidad en vez de TakeDamage().
         if (PlayerStats.Instance != null)
-            PlayerStats.Instance.TakeDamage();
+            PlayerStats.Instance.TakeDamage(15f, shadow.transform.position);
     }
 }

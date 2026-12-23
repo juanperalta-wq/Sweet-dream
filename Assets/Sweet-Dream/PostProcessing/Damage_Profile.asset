@@ -45,6 +45,7 @@ MonoBehaviour:
   - {fileID: 6293738914344423238}
   - {fileID: -3422547095431670413}
   - {fileID: 6426138602855030802}
+  - {fileID: 1973563341879153385}
 --- !u!114 &6229287820418540235
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -60,16 +61,16 @@ MonoBehaviour:
   active: 1
   color:
     m_OverrideState: 1
-    m_Value: {r: 0.35, g: 0, b: 0.12, a: 1}
+    m_Value: {r: 0.55, g: 0.03, b: 0.04, a: 1}
   center:
-    m_OverrideState: 0
+    m_OverrideState: 1
     m_Value: {x: 0.5, y: 0.5}
   intensity:
     m_OverrideState: 1
     m_Value: 0
   smoothness:
     m_OverrideState: 1
-    m_Value: 0.35
+    m_Value: 0.42
   rounded:
     m_OverrideState: 0
     m_Value: 0
@@ -114,3 +115,31 @@ MonoBehaviour:
   texture:
     m_OverrideState: 0
     m_Value: {fileID: 0}
+--- !u!114 &1973563341879153385
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66f335fb1ffd8684294ad653bf1c7564, type: 3}
+  m_Name: ColorAdjustments
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.ColorAdjustments
+  active: 1
+  postExposure:
+    m_OverrideState: 1
+    m_Value: 0
+  contrast:
+    m_OverrideState: 1
+    m_Value: 0
+  colorFilter:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 1, b: 1, a: 1}
+  hueShift:
+    m_OverrideState: 0
+    m_Value: 0
+  saturation:
+    m_OverrideState: 1
+    m_Value: 0
