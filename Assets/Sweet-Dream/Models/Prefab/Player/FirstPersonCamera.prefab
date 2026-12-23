@@ -236,11 +236,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29a5137b2effaa84183525cd6fa8d178, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CinemachineHeadBob
-  player: {fileID: 0}
   effectEnabled: 1
   intensity: 1
-  verticalAmplitude: 0.045
-  lateralAmplitude: 0.03
-  rollAmplitude: 0.35
+  verticalAmplitude: 0.055
+  lateralAmplitude: 0.035
+  rollAmplitude: 0.6
   minSpeed: 0.1
   blendSpeed: 6
+  restartSmoothing: 12
+  sprintMultiplier: 1.4
+  sprintFov: 4
+  breathAmplitude: 0.006
+  exertionTime: 5
+  strafeTilt: 1.2
+  landingDip: 0.14
+  player: {fileID: 0}

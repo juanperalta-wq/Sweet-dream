@@ -51,6 +51,7 @@ GameObject:
   - component: {fileID: 4291036665308123775}
   - component: {fileID: 7956196897006216445}
   - component: {fileID: 5537125099990384638}
+  - component: {fileID: 1211180869148991515}
   m_Layer: 11
   m_Name: Player
   m_TagString: Player
@@ -91,7 +92,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2930035413044032491}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -193,20 +194,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 14106b1e5ef16a441bee1ebdf39b53ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FirstPersonController
-  controller: {fileID: 913732415994684552}
-  characterCamera: {fileID: 0}
-  sprintSpeed: 7
-  moveSpeed: 4
+  moveSpeed: 3
+  sprintSpeed: 5
+  acceleration: 8
+  deceleration: 16
   jumpForce: 3.5
   pushForce: 4
-  moveInput: {x: 0, y: 0}
-  verticalVelocity: 0
-  isGrounded: 0
   Interactable:
     serializedVersion: 2
     m_Bits: 8
   distancia: 2
   stepDistance: 2
+  controller: {fileID: 913732415994684552}
+  characterCamera: {fileID: 0}
+  isGrounded: 0
+  moveInput: {x: 0, y: 0}
+  verticalVelocity: 0
 --- !u!114 &6800770067595928632
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -267,6 +270,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InventoryManager
   equipPoint: {fileID: 0}
   slotsMax: 6
+--- !u!114 &1211180869148991515
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2930035413044032491}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e75dee3bea8ef3a4ab0feba61ccf3c39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFootstepAudio
+  musicPool: {fileID: 0}
+  footstepClips:
+  - {fileID: 8300000, guid: 5d9267ef53b0b23419c052ea7bb10b72, type: 3}
+  - {fileID: 8300000, guid: 6c691edd57ea30342abc66bd82e24d06, type: 3}
+  - {fileID: 8300000, guid: c8c61bf1cbf4fb143b4f3b1d57281944, type: 3}
+  - {fileID: 8300000, guid: 54f50afa19644d22ab8ed82f70d39384, type: 3}
+  - {fileID: 8300000, guid: 002f538fd6924931b46a00324e71a7cb, type: 3}
+  - {fileID: 8300000, guid: a97d4f6dd54d4e84bcf92562dc7d5b6e, type: 3}
+  clipStartMilliseconds:
+  - 8
+  - 50
+  - 66
+  - 4
+  - 6
+  - 0
+  walkVolume: 0.6
+  sprintVolume: 1
+  releaseFadeTime: 0.025
 --- !u!1 &3091919166189352652
 GameObject:
   m_ObjectHideFlags: 0
@@ -1646,7 +1679,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4301171697810142809}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1

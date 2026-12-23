@@ -5,7 +5,7 @@ using UnityEngine;
 public class PlayerAnimator : MonoBehaviour
 {
     private const float HolsterBlendDuration = 0.08f;
-    private static readonly int WalkSpeedHash = Animator.StringToHash("WalkSpeed");
+    private static readonly int StepCycleHash = Animator.StringToHash("StepCycle");
     private static readonly int FlashlightEquipStateHash = Animator.StringToHash("Base Layer.Equip_Linterna");
     private static readonly int CameraEquipStateHash = Animator.StringToHash("Base Layer.Equipar_Camara");
     private static readonly int FlashlightHolsterStateHash = Animator.StringToHash("Base Layer.Guardar_Linterna");
@@ -23,11 +23,20 @@ public class PlayerAnimator : MonoBehaviour
     [TabGroup("Referencias")]
     [SerializeField] private ItemData cameraItem;
 
-    [TabGroup("Configuración"), Min(0f)]
-    [SerializeField] private float walkSpeed = 1f;
+    [TabGroup("Configuración"), LabelText("Desfase linterna"), Range(0f, 1f)]
+    [Tooltip("Punto del ciclo de la animación en que la mano está más baja. Ajusta la coincidencia con la pisada.")]
+    [SerializeField] private float flashlightCycleOffset = 0.45f;
 
-    [TabGroup("Configuración"), Min(0f)]
-    [SerializeField] private float runSpeed = 1.5f;
+    [TabGroup("Configuración"), LabelText("Desfase cámara"), Range(0f, 1f)]
+    [SerializeField] private float cameraCycleOffset = 0.25f;
+
+    [TabGroup("Configuración"), LabelText("Suavizado al reanudar"), Range(1f, 30f)]
+    [SerializeField] private float resyncSpeed = 8f;
+
+    // Posición actual del ciclo del brazo y diferencia que queda por absorber (1 = dos pasos).
+    private float armCycle;
+    private float armResidual;
+    private bool wasStepping;
 
     [TabGroup("Configuración"), Min(0f)]
     [SerializeField] private float movementThreshold = 0.1f;
@@ -169,11 +178,7 @@ public class PlayerAnimator : MonoBehaviour
         bool movingOnGround = player.IsGrounded && characterController.isGrounded
             && player.HorizontalSpeed > movementThreshold;
 
-        float speed = 0f;
-        if (movingOnGround)
-            speed = player.IsSprinting ? runSpeed : walkSpeed;
-
-        anim.SetFloat(WalkSpeedHash, speed);
+        UpdateArmCycle(movingOnGround);
     }
 
     private void OnDisable()
@@ -189,5 +194,31 @@ public class PlayerAnimator : MonoBehaviour
         animatedItem = null;
         if (Application.isPlaying && anim != null && anim.transform.parent == transform && anim.gameObject.activeSelf)
             anim.gameObject.SetActive(false);
+    }
+
+
+// El ciclo del brazo sale de la misma fase que las pisadas y el balanceo de la cámara.
+    private void UpdateArmCycle(bool moving)
+    {
+        bool stepping = moving && player.IsWalkingOnGround;
+        if (stepping)
+        {
+            float offset = animatedItem != null && animatedItem.ItemData == cameraItem
+                ? cameraCycleOffset
+                : flashlightCycleOffset;
+            // StepPhase va de 0 a 2: un ciclo completo de la animación son dos pasos.
+            float target = player.StepPhase * 0.5f + offset;
+
+            // Al reanudar la marcha se parte de la pose actual para que la mano no salte.
+            if (!wasStepping)
+                armResidual = Mathf.DeltaAngle(target * 360f, armCycle * 360f) / 360f;
+            else
+                armResidual *= Mathf.Exp(-resyncSpeed * Time.deltaTime);
+
+            armCycle = Mathf.Repeat(target + armResidual, 1f);
+        }
+
+        wasStepping = stepping;
+        anim.SetFloat(StepCycleHash, armCycle);
     }
 }
