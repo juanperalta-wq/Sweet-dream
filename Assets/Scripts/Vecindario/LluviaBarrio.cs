@@ -57,14 +57,14 @@ public sealed class LluviaBarrio : MonoBehaviour {
  float dist=cam.nearClipPlane+.022f;float h=2.06f*dist*Mathf.Tan(cam.fieldOfView*.008726646f);
  screen.transform.localPosition=Vector3.forward*dist;screen.transform.localScale=new Vector3(h*cam.aspect,h,1);
  if(audioLluvia)audioLluvia.volume=Mathf.MoveTowards(audioLluvia.volume,volumen*(inside?.26f:1),Time.deltaTime*.13f);
- count=0;Vector3 right=tr.right;
+ count=0;Vector3 right=tr.right;Vector3 forward=tr.forward;
  for(int i=0;i<N+S;i++){
  var s=seed[i];bool ring=i>=N;float span=ring?14:26;
  float x=p.x+Mathf.Repeat(s.x*span-p.x+(ring?0:t*.84f),span)-span*.5f;
  float z=p.z+Mathf.Repeat(s.z*span-p.z,span)-span*.5f;
  float dx=x-p.x,dz=z-p.z;float d=Mathf.Sqrt(dx*dx+dz*dz);
  if(d>span*.5f||d<.63f)continue;
- float roof=Roof(x,z);
+ if(dx*forward.x+dz*forward.z+(ring?-p.y*forward.y:Mathf.Max(-p.y*forward.y,(9-p.y)*forward.y))<-.3f)continue;float roof=Roof(x,z);
  if(ring){
  if(roof>0||!(Mathf.Abs(x)<4||Mathf.Abs(x-30)<3||Mathf.Abs(x+22.5f)<3||(z>92&&z<113&&Mathf.Abs(x)<12)))continue;
  float f=Mathf.Repeat(t*2.4f+s.y,1);float r=.015f+.115f*f;
@@ -77,7 +77,7 @@ public sealed class LluviaBarrio : MonoBehaviour {
  c.a=intensidad*(1-d/14)*(.52f+.48f*s.x);
  Quad(new Vector3(x,y,z),right*(.004f+.0012f*d),new Vector3(-.01f,.088f+.071f*s.x,0),c);
  }}
- System.Array.Clear(v,count,v.Length-count);mesh.vertices=v;mesh.colors=col;mesh.bounds=new Bounds(p,Vector3.one*38);
+ mesh.SetVertices(v,0,v.Length,UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);mesh.SetColors(col);var sub=mesh.GetSubMesh(0);sub.indexCount=count;sub.vertexCount=v.Length;mesh.SetSubMesh(0,sub,UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);mesh.bounds=new Bounds(p,Vector3.one*38);
  }
  void OnEnable(){if(mr)mr.enabled=true;if(audioLluvia)audioLluvia.Play();}
  void OnDisable(){if(screen)screen.SetActive(false);if(mr)mr.enabled=false;if(audioLluvia)audioLluvia.Stop();}
