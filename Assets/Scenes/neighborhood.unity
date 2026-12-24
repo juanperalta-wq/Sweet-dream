@@ -7956,13 +7956,26 @@ GameObject:
   m_Component:
   - component: {fileID: 328766895}
   - component: {fileID: 328766896}
+  - component: {fileID: 8154400000000000004}
   m_Layer: 0
-  m_Name: PostProcesado
+  m_Name: PostProccessingScenary
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8154400000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 328766894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbae968eb8691034fad0125b750b5f5e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PostProcessingController
 --- !u!4 &328766895
 Transform:
   m_ObjectHideFlags: 0
