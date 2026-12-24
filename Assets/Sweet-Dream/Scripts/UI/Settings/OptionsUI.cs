@@ -116,6 +116,13 @@ public class OptionsUI : MonoBehaviour
     private void ApplyGrain()
     {
         bool enabledGrain = GetFlag("Opt_Grain", true);
+        var controller = FindFirstObjectByType<PostProcessingController>(FindObjectsInactive.Include);
+        if (controller != null)
+        {
+            controller.SetFilmGrainEnabled(enabledGrain);
+            return;
+        }
+        // Respaldo si todavía no hay Player en escena (menú principal).
         foreach (var vol in FindObjectsByType<Volume>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (vol.profile != null && vol.profile.TryGet(out FilmGrain g))
