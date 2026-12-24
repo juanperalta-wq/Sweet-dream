@@ -16,6 +16,10 @@ public class InteractableDoor : MonoBehaviour, IInteractable
     [TabGroup("Configuracion"), MinValue(0)]
     [SerializeField] private float cooldown = 1f;
 
+    [TabGroup("Configuracion"), MinValue(0)]
+    [Tooltip("Radio (m) en el que los enemigos oyen abrir o cerrar la puerta.")]
+    [SerializeField] private float noiseRadius = 8f;
+
     [TabGroup("Debug"), ReadOnly]
     [SerializeField] private float cooldownTimer;
 
@@ -46,11 +50,22 @@ public class InteractableDoor : MonoBehaviour, IInteractable
 
     public void OpenDoor()
     {
+        OpenDoor(null);
+    }
+
+    // source: quién abre la puerta (null o el propio jugador = ruido atribuido a la puerta).
+    public void OpenDoor(GameObject source)
+    {
         if (!abierta)
-            Interact();
+            Interact(source);
     }
 
     public void Interact()
+    {
+        Interact(null);
+    }
+
+    private void Interact(GameObject source)
     {
         if (doorFeedback == null || soundFeedback == null)
             return;
@@ -74,6 +89,8 @@ public class InteractableDoor : MonoBehaviour, IInteractable
 
         abierta = !abierta;
         cooldownTimer = cooldown;
+
+        NoiseSystem.EmitNoise(transform.position, noiseRadius, source != null ? source : gameObject);
     }
 
     #endregion

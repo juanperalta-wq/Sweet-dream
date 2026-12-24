@@ -271,11 +271,11 @@ MonoBehaviour:
   legacyObstacleMask:
     serializedVersion: 2
     m_Bits: 0
-  AttackRange: 2
+  AttackRange: 1.8
   AttackCooldown: 1.5
   AttackDamage: 10
-  WalkSpeed: 1
-  RunSpeed: 4
+  WalkSpeed: 1.4
+  RunSpeed: 4.5
   RotationSpeed: 10
   turnThreshold: 55
   StartingNode: {fileID: 0}

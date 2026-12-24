@@ -82,6 +82,88 @@ public class DamageVolumeWeight : MonoBehaviour
 
     public float DamageLevel => damageLevel;
 
+    // Volumenes que quedan debajo de este: el look base de la escena y la cordura.
+    private Volume baseVolume;
+    private Volume sanityVolume;
+
+    // El volumen global de menor prioridad que no pertenece al jugador.
+    public static Volume FindBaseVolume(Transform player)
+    {
+        Volume found = null;
+        foreach (Volume candidate in FindObjectsByType<Volume>(FindObjectsSortMode.None))
+        {
+            if (!candidate.isGlobal || candidate.transform.IsChildOf(player.root))
+                continue;
+            if (found == null || candidate.priority < found.priority)
+                found = candidate;
+        }
+        return found;
+    }
+
+    public static void ReadColor(Volume source, out float exposure, out float contrast,
+                                 out float saturation, out Color filter)
+    {
+        exposure = contrast = saturation = 0f;
+        filter = Color.white;
+        if (source == null || source.profile == null || !source.profile.TryGet(out ColorAdjustments color))
+            return;
+
+        if (color.postExposure.overrideState) exposure = color.postExposure.value;
+        if (color.contrast.overrideState) contrast = color.contrast.value;
+        if (color.saturation.overrideState) saturation = color.saturation.value;
+        if (color.colorFilter.overrideState) filter = color.colorFilter.value;
+    }
+
+    // Color que se ve sin el dano: la base mezclada con la cordura segun su peso.
+    private void ReadUnderlying(out float exposure, out float contrast, out float saturation, out Color filter)
+    {
+        ReadColor(baseVolume, out exposure, out contrast, out saturation, out filter);
+        if (sanityVolume == null || sanityVolume.weight <= 0f)
+            return;
+
+        ReadColor(sanityVolume, out float e, out float c, out float s, out Color f);
+        float w = sanityVolume.weight;
+        exposure = Mathf.Lerp(exposure, e, w);
+        contrast = Mathf.Lerp(contrast, c, w);
+        saturation = Mathf.Lerp(saturation, s, w);
+        filter = Color.Lerp(filter, f, w);
+    }
+
+    // Valores de los efectos que ya estan activos debajo del dano (base + cordura).
+    private static void ReadEffectValues(Volume source, out float vig, out float chroma, out float lens, out float grain)
+    {
+        vig = chroma = lens = grain = 0f;
+        if (source == null || source.profile == null) return;
+        VolumeProfile p = source.profile;
+        if (p.TryGet(out Vignette v) && v.intensity.overrideState) vig = v.intensity.value;
+        if (p.TryGet(out ChromaticAberration c) && c.intensity.overrideState) chroma = c.intensity.value;
+        if (p.TryGet(out LensDistortion l) && l.intensity.overrideState) lens = l.intensity.value;
+        if (p.TryGet(out FilmGrain fg) && fg.intensity.overrideState) grain = fg.intensity.value;
+    }
+
+    private void ReadUnderlyingEffects(out float vig, out float chroma, out float lens, out float grain)
+    {
+        ReadEffectValues(baseVolume, out vig, out chroma, out lens, out grain);
+        if (sanityVolume == null || sanityVolume.weight <= 0f)
+            return;
+
+        ReadEffectValues(sanityVolume, out float v, out float c, out float l, out float g);
+        float w = sanityVolume.weight;
+        vig = Mathf.Lerp(vig, v, w);
+        chroma = Mathf.Lerp(chroma, c, w);
+        lens = Mathf.Lerp(lens, l, w);
+        grain = Mathf.Lerp(grain, g, w);
+    }
+
+    private void Start()
+    {
+        baseVolume = FindBaseVolume(transform);
+        foreach (Volume candidate in transform.root.GetComponentsInChildren<Volume>())
+            if (candidate != volume && candidate.priority < volume.priority
+                && (sanityVolume == null || candidate.priority > sanityVolume.priority))
+                sanityVolume = candidate;
+    }
+
     private void Awake()
     {
         volume = GetComponent<Volume>();
@@ -136,25 +218,28 @@ public class DamageVolumeWeight : MonoBehaviour
     // Deja todos los parámetros en su estado neutro (el volumen no altera la imagen).
     private void ResetOverrides()
     {
+        ReadUnderlyingEffects(out float underVig, out float underCa, out float underLens, out float underGrain);
+
         if (vignette != null)
         {
             vignette.color.value = bloodColor;
             vignette.center.value = new Vector2(0.5f, 0.5f);
-            vignette.intensity.value = 0f;
+            vignette.intensity.value = Mathf.Clamp01(underVig);
             vignette.smoothness.value = vignetteSmoothness;
         }
         if (chromaticAberration != null)
-            chromaticAberration.intensity.value = 0f;
+            chromaticAberration.intensity.value = Mathf.Clamp01(underCa);
         if (lensDistortion != null)
-            lensDistortion.intensity.value = 0f;
+            lensDistortion.intensity.value = Mathf.Clamp(underLens, -1f, 1f);
         if (filmGrain != null)
-            filmGrain.intensity.value = 0f;
+            filmGrain.intensity.value = Mathf.Clamp01(underGrain);
         if (colorAdjustments != null)
         {
-            colorAdjustments.postExposure.value = 0f;
-            colorAdjustments.contrast.value = 0f;
-            colorAdjustments.saturation.value = 0f;
-            colorAdjustments.colorFilter.value = Color.white;
+            ReadUnderlying(out float exposure, out float contrast, out float saturation, out Color filter);
+            colorAdjustments.postExposure.value = exposure;
+            colorAdjustments.contrast.value = contrast;
+            colorAdjustments.saturation.value = saturation;
+            colorAdjustments.colorFilter.value = filter;
         }
     }
 
@@ -263,12 +348,14 @@ public class DamageVolumeWeight : MonoBehaviour
         float persistentPulse = persistentBeat * lowHealthPulseStrength
                               * Mathf.Clamp01(persistent * 1.6f);
 
+        ReadUnderlyingEffects(out float underVig, out float underCa, out float underLens, out float underGrain);
+
         if (vignette != null)
         {
             float transientVig = Mathf.Lerp(vignetteBaseIntensity, vignetteMaxIntensity, sev)
                                * envelope * (1f + pulse);
             float persistentVig = persistentVignetteMax * persistentVigCurve * (1f + persistentPulse);
-            vignette.intensity.value = Mathf.Clamp01(persistentVig + transientVig);
+            vignette.intensity.value = Mathf.Clamp01(underVig + persistentVig + transientVig);
             vignette.color.value = bloodColor;
             vignette.smoothness.value = Mathf.Lerp(persistentVignetteSmoothness, vignetteSmoothness, envelope);
             // El centro solo se desplaza durante el golpe; en reposo queda centrado.
@@ -282,7 +369,8 @@ public class DamageVolumeWeight : MonoBehaviour
             float transientCa = Mathf.Lerp(chromaticBase, chromaticMax, sev)
                               * Mathf.Exp(-time * chromaticDecay) + pulse * 0.10f;
             float persistentCa = persistentChromaticMax * persistent * persistent;
-            chromaticAberration.intensity.value = Mathf.Clamp01(persistentCa + (transientActive ? transientCa : 0f));
+            chromaticAberration.intensity.value = Mathf.Clamp01(
+                underCa + persistentCa + (transientActive ? transientCa : 0f));
         }
 
         if (lensDistortion != null)
@@ -290,7 +378,7 @@ public class DamageVolumeWeight : MonoBehaviour
             float lens = transientActive
                 ? Mathf.Lerp(lensBase, lensMax, sev) * Mathf.Exp(-time * lensDecay)
                 : 0f;
-            lensDistortion.intensity.value = Mathf.Clamp(lens, -1f, 1f);
+            lensDistortion.intensity.value = Mathf.Clamp(underLens + lens, -1f, 1f);
         }
 
         if (filmGrain != null)
@@ -298,17 +386,23 @@ public class DamageVolumeWeight : MonoBehaviour
             float transientGrain = Mathf.Lerp(grainBase, grainMax, sev)
                                  * Mathf.Exp(-time * grainDecay) + pulse * 0.08f;
             float persistentGrain = persistentGrainMax * persistent * persistent;
-            filmGrain.intensity.value = Mathf.Clamp01(persistentGrain + (transientActive ? transientGrain : 0f));
+            filmGrain.intensity.value = Mathf.Clamp01(
+                underGrain + persistentGrain + (transientActive ? transientGrain : 0f));
         }
 
         if (colorAdjustments != null)
         {
             float colorT = sev * envelope;
-            colorAdjustments.saturation.value = persistentSaturationDrop * persistent + saturationDrop * colorT;
-            colorAdjustments.contrast.value = persistentContrastBoost * persistent + contrastBoost * colorT;
-            colorAdjustments.postExposure.value = exposureDrop * colorT;
+            ReadUnderlying(out float exposure, out float contrast, out float saturation, out Color filter);
+            // El dano quita primero la saturacion extra del look base, para que la imagen tienda al blanco y negro.
+            float drain = Mathf.Clamp01(Mathf.Max(persistent * 4f, colorT * 3f));
+            float drained = Mathf.Lerp(saturation, Mathf.Min(saturation, 0f), drain);
+            colorAdjustments.saturation.value = Mathf.Clamp(
+                drained + persistentSaturationDrop * persistent + saturationDrop * colorT, -100f, 100f);
+            colorAdjustments.contrast.value = contrast + persistentContrastBoost * persistent + contrastBoost * colorT;
+            colorAdjustments.postExposure.value = exposure + exposureDrop * colorT;
             float tintT = Mathf.Clamp01((colorT + persistent * 0.5f) * 0.6f);
-            colorAdjustments.colorFilter.value = Color.Lerp(Color.white, stressTint, tintT);
+            colorAdjustments.colorFilter.value = filter * Color.Lerp(Color.white, stressTint, tintT);
         }
     }
 

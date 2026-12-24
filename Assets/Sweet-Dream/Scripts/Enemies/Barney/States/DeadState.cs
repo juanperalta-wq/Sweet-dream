@@ -15,17 +15,16 @@ public class DeadState : IState
 
     public void Enter()
     {
-        Debug.Log("Barney murió");
 
         // Detener movimiento
         enemyController.Agent.ResetPath();
         enemyController.Agent.enabled = false;
 
-        // Desactivar colisión
+        // Desactivar colisiÃ³n
         Collider col = enemyController.GetComponent<Collider>();
         if (col != null) col.enabled = false;
 
-        // Destruir el objeto después del delay
+        // Destruir el objeto despuÃ©s del delay
         Object.Destroy(enemyController.gameObject, destroyDelay);
     }
     public void Update() { }

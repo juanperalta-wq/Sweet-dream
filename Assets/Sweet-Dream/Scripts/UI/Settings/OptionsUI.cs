@@ -115,10 +115,12 @@ public class OptionsUI : MonoBehaviour
 
     private void ApplyGrain()
     {
-        var vol = FindFirstObjectByType<Volume>();
-        if (vol == null || vol.profile == null) return;
-        FilmGrain g;
-        if (vol.profile.TryGet(out g)) g.active = GetFlag("Opt_Grain", true);
+        bool enabledGrain = GetFlag("Opt_Grain", true);
+        foreach (var vol in FindObjectsByType<Volume>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (vol.profile != null && vol.profile.TryGet(out FilmGrain g))
+                g.active = enabledGrain;
+        }
     }
 
     private void ApplyScreen()

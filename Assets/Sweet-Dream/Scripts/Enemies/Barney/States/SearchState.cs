@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using DulceSue�o.Algorithms;
+using DulceSueño.Algorithms;
 
 public class SearchState : IState
 {
@@ -47,6 +47,9 @@ public class SearchState : IState
     private const float StuckInterval = 1.5f;
     private const float StuckMinMovement = 0.1f;
 
+    // Último ruido escuchado mientras busca.
+    private int lastNoiseCounter;
+
     public SearchState(StateMachine stateMachine, EnemyController enemyController)
     {
         this.stateMachine = stateMachine;
@@ -55,7 +58,6 @@ public class SearchState : IState
 
     public void Enter()
     {
-        Debug.Log("Buscando al jugador activamente...");
 
         enemyController.SetAgentSpeed(enemyController.WalkSpeed * 1.3f);
         enemyController.MoveTo(enemyController.LastSeenPosition);
@@ -71,6 +73,7 @@ public class SearchState : IState
 
         lastPosition = enemyController.transform.position;
         stuckTimer = 0f;
+        lastNoiseCounter = enemyController.LastNoiseCounter;
     }
 
     public void Update()
@@ -80,10 +83,26 @@ public class SearchState : IState
             stateMachine.ChangeState(enemyController.ChaseState);
             return;
         }
+
+        // Mientras busca, si oye un ruido reciente va hacia él y alarga la búsqueda.
+        if (enemyController.LastNoiseCounter != lastNoiseCounter)
+        {
+            lastNoiseCounter = enemyController.LastNoiseCounter;
+            if (enemyController.HasRecentNoise(1.5f))
+            {
+                enemyController.MoveTo(enemyController.LastNoisePosition);
+                isLooking = false;
+                isHesitating = false;
+                hesitationTimer = 0f;
+                searchTimer = Mathf.Max(searchTimer, 8f);
+                lastPosition = enemyController.transform.position;
+                stuckTimer = 0f;
+            }
+        }
+
         searchTimer -= Time.deltaTime;
         if (searchTimer <= 0f)
         {
-            Debug.Log("Jugador no encontrado, volviendo a patrullar.");
             stateMachine.ChangeState(enemyController.RoamState);
             return;
         }
@@ -182,7 +201,6 @@ public class SearchState : IState
 
         if (candidates.Count == 0)
         {
-            Debug.Log("Search: sin nodos cercanos, esperando...");
             return;
         }
 
@@ -200,13 +218,11 @@ public class SearchState : IState
             lastHesitationTime = Time.time;
             isHesitating = true;
             hesitationTimer = Random.Range(0.4f, 1.2f);
-            Debug.Log("Search: dudando...");
             return;
         }
 
         recentlySearched[target] = Time.time;
         enemyController.MoveTo(target.transform.position);
-        Debug.Log("Search: yendo a nodo - " + target.name);
     }
 
     private int CompareCandidates(ZoneNode a, ZoneNode b) => candidateScores[a].CompareTo(candidateScores[b]);
@@ -300,7 +316,6 @@ public class SearchState : IState
             if (moved < StuckMinMovement)
             {
                 enemyController.TryOpenNearbyDoor();
-                Debug.Log("Search: agente atascado, intentando abrir puerta.");
             }
             lastPosition = enemyController.transform.position;
             stuckTimer = 0f;

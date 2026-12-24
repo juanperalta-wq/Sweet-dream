@@ -7,7 +7,7 @@ public class ChaseState : IState
 
     private const float DestinationUpdateThreshold = 0.5f;
 
-    // Cuántos segundos persiste persiguiendo sin ver al jugador antes de pasar a SearchState
+    // CuÃ¡ntos segundos persiste persiguiendo sin ver al jugador antes de pasar a SearchState
     private float lostSightTimer = 0f;
     private float lostSightDuration = 3f; // segundos de "fe ciega"
 
@@ -19,6 +19,7 @@ public class ChaseState : IState
 
     private Vector3 lastKnownDestination;
     private float nextPathRetry;
+    private int lastNoiseCounter;
 
     public ChaseState(StateMachine stateMachine, EnemyController enemyController)
     {
@@ -28,8 +29,6 @@ public class ChaseState : IState
 
     public void Enter()
     {
-        Debug.Log("Persiguiendo al jugador");
-
         enemyController.SetAgentSpeed(enemyController.RunSpeed);
 
         Transform player = enemyController.PlayerTransform;
@@ -41,6 +40,7 @@ public class ChaseState : IState
         lostSightTimer = 0f;
         stuckTimer = 0f;
         nextPathRetry = Time.time + StuckInterval;
+        lastNoiseCounter = enemyController.LastNoiseCounter;
     }
 
     public void Update()
@@ -80,7 +80,20 @@ public class ChaseState : IState
 
             lostSightTimer += Time.deltaTime;
 
-            // Seguir yendo a la última posición conocida
+            // Si oye un ruido mÃ¡s reciente que la Ãºltima vez que vio al jugador, va hacia allÃ­.
+            if (enemyController.LastNoiseCounter != lastNoiseCounter)
+            {
+                lastNoiseCounter = enemyController.LastNoiseCounter;
+                if (enemyController.HasRecentNoise(3f) &&
+                    enemyController.LastNoiseTime > enemyController.LastTimeSeenPlayer)
+                {
+                    lastKnownDestination = enemyController.LastNoisePosition;
+                    enemyController.MoveTo(lastKnownDestination);
+                    ResetStuckTimer();
+                }
+            }
+
+            // Seguir yendo a la Ãºltima posiciÃ³n conocida
             var agent = enemyController.Agent;
             if (!agent.pathPending && Time.time >= nextPathRetry &&
                 (!agent.hasPath || agent.pathStatus != UnityEngine.AI.NavMeshPathStatus.PathComplete))
@@ -94,7 +107,6 @@ public class ChaseState : IState
             // Si lleva demasiado tiempo sin ver, SearchState
             if (lostSightTimer >= lostSightDuration)
             {
-                Debug.Log("Perdí al jugador, iniciando búsqueda...");
                 stateMachine.ChangeState(enemyController.SearchState);
             }
         }
@@ -116,7 +128,6 @@ public class ChaseState : IState
             if (distanceMoved < StuckMinMovement)
             {
                 enemyController.TryOpenNearbyDoor();
-                Debug.Log("Chase: atascado, intentando abrir puerta.");
             }
 
             lastPosition = enemyController.transform.position;

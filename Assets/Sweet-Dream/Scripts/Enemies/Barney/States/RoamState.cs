@@ -17,7 +17,7 @@ public class RoamState : IState
 
     // Solo la primera vez que arranca el estado usamos StartingNode.
     // Las siguientes veces (por ejemplo, al volver de SearchState) retomamos
-    // desde el nodo más cercano a la posición actual del enemigo.
+    // desde el nodo mÃ¡s cercano a la posiciÃ³n actual del enemigo.
     private bool hasStartedOnce = false;
 
     public RoamState(StateMachine stateMachine, EnemyController enemyController)
@@ -28,8 +28,7 @@ public class RoamState : IState
 
     public void Enter()
     {
-        Debug.Log("Iniciando patrulla");
-
+        enemyController.ResetAlertState();
         enemyController.SetAgentSpeed(enemyController.WalkSpeed);
 
         if (!hasStartedOnce)
@@ -40,12 +39,11 @@ public class RoamState : IState
         else
         {
             currentNode = FindNearestReachableNode();
-            Debug.Log($"[Roam] hasStartedOnce={hasStartedOnce} | posición enemigo={enemyController.transform.position} | nodo elegido={currentNode?.name} | pos nodo={currentNode?.transform.position}");
         }
 
         if (currentNode == null)
         {
-            Debug.LogError("RoamState: no hay nodo válido para iniciar patrulla.");
+            Debug.LogError("RoamState: no hay nodo vÃ¡lido para iniciar patrulla.");
             return;
         }
 
@@ -61,10 +59,15 @@ public class RoamState : IState
 
     public void Update()
     {
-        if (enemyController.CanSeePlayer())
+        // La sospecha sube al ver u oÃ­r al jugador (EnemyController.UpdateSuspicion).
+        if (enemyController.Suspicion >= 1f)
         {
-            Debug.Log("Jugador detectado durante patrulla");
             stateMachine.ChangeState(enemyController.ChaseState);
+            return;
+        }
+        if (enemyController.Suspicion >= enemyController.InvestigateThreshold)
+        {
+            stateMachine.ChangeState(enemyController.InvestigateState);
             return;
         }
         if (!enemyController.HasReachedDestination())
@@ -83,9 +86,9 @@ public class RoamState : IState
         enemyController.StopMoving();
     }
 
-    // Busca el nodo alcanzable más cercano a la posición actual del enemigo,
+    // Busca el nodo alcanzable mÃ¡s cercano a la posiciÃ³n actual del enemigo,
     // recorriendo todas las zonas de patrullaje. Se usa al retomar la patrulla
-    // después de perseguir/buscar al jugador desde cualquier punto del mapa.
+    // despuÃ©s de perseguir/buscar al jugador desde cualquier punto del mapa.
     private ZoneNode FindNearestReachableNode()
     {
         ZoneNode nearest = null;
@@ -105,7 +108,7 @@ public class RoamState : IState
             }
         }
 
-        // Fallback por si por algún motivo no se encontró ningún nodo alcanzable
+        // Fallback por si por algÃºn motivo no se encontrÃ³ ningÃºn nodo alcanzable
         return nearest != null ? nearest : enemyController.StartingNode;
     }
 
@@ -142,7 +145,6 @@ public class RoamState : IState
 
         if (!CanReachNode(nextNode))
         {
-            Debug.Log("RoamState: nodo inaccesible — " + nextNode.name);
             return;
         }
 
@@ -150,7 +152,6 @@ public class RoamState : IState
         currentNode = nextNode;
 
         enemyController.MoveTo(currentNode.transform.position);
-        Debug.Log("Moviéndose hacia: " + currentNode.name);
     }
 
     private void ChangeZone()
@@ -180,7 +181,6 @@ public class RoamState : IState
         targetNodesToVisit = Random.Range(enemyController.MinNodesPerZone, enemyController.MaxNodesPerZone + 1);
 
         enemyController.MoveTo(currentNode.transform.position);
-        Debug.Log("Cambiando a zona: " + currentZone.name);
     }
 
     private bool CanReachNode(ZoneNode node)

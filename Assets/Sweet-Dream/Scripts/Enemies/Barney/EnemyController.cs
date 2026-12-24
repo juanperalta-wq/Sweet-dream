@@ -63,10 +63,31 @@ public class EnemyController : MonoBehaviour
     [BoxGroup("Flashlight")]
     public float FlashlightSlowDuration = 3f;
 
+    // ── Oído y sospecha ──────────────────────────────────────────
+    [BoxGroup("Oído y sospecha"), Min(0f)]
+    [Tooltip("Multiplicador del radio audible de los ruidos.")]
+    public float HearingSensitivity = 1f;
+    [BoxGroup("Oído y sospecha"), Min(0f)]
+    [Tooltip("Velocidad a la que sube la sospecha al ver al jugador (0..1 por segundo).")]
+    public float SightSuspicionPerSecond = 1.6f;
+    [BoxGroup("Oído y sospecha"), Min(0f)]
+    [Tooltip("Velocidad a la que baja la sospecha cuando deja de ver u oír al jugador.")]
+    public float SuspicionDecayPerSecond = 0.15f;
+    [BoxGroup("Oído y sospecha"), Range(0f, 1f)]
+    [Tooltip("Sospecha necesaria para ir a investigar (0..1).")]
+    public float InvestigateThreshold = 0.35f;
+    [BoxGroup("Oído y sospecha"), Range(0f, 1f)]
+    [Tooltip("Sospecha máxima que pueden generar solo los ruidos (sin ver al jugador).")]
+    public float MaxNoiseSuspicion = 0.85f;
+    [BoxGroup("Oído y sospecha"), Min(0f)]
+    [Tooltip("Sospecha que añade un ruido perfectamente audible.")]
+    public float NoiseSuspicionGain = 0.35f;
+
     public StateMachine StateMachine;
     public RoamState RoamState;
     public ChaseState ChaseState;
     public SearchState SearchState;
+    public InvestigateState InvestigateState;
     public AttackState AttackState;
     public DeadState DeadState;
 
@@ -80,6 +101,13 @@ public class EnemyController : MonoBehaviour
     public float LastTimeSeenPlayer => detection != null ? detection.LastTimeSeenPlayer : 0f;
     public bool IsDead => StateMachine != null && StateMachine.CurrentState == DeadState;
     public bool IsTurning => enemyAnimator != null && enemyAnimator.IsTurning;
+
+    // Nivel de sospecha actual (0 = tranquilo, 1 = persecución).
+    public float Suspicion => suspicion;
+    public Vector3 LastNoisePosition => lastNoisePosition;
+    public float LastNoiseTime => lastNoiseTime;
+    public int LastNoiseCounter => lastNoiseCounter;
+    public bool HasRecentNoise(float maxAge) => hasHeardNoise && Time.time - lastNoiseTime <= maxAge;
     public float CurrentSpeed => CanNavigate && !Agent.isStopped ? Agent.velocity.magnitude : 0f;
 
     [BoxGroup("Debug"), ShowInInspector, ReadOnly]
@@ -101,6 +129,17 @@ public class EnemyController : MonoBehaviour
     private float baseAgentSpeed;
     private float speedMultiplier = 1f;
     private float slowUntil;
+
+    // Estado de alerta / oído.
+    private float suspicion;
+    private Vector3 lastNoisePosition;
+    private float lastNoiseTime = float.NegativeInfinity;
+    private bool hasHeardNoise;
+    private int lastNoiseCounter;
+    private FirstPersonController playerMovement;
+
+    private bool IsAlerted => StateMachine != null &&
+        (StateMachine.CurrentState == ChaseState || StateMachine.CurrentState == AttackState);
 
     private bool CanNavigate => Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh;
     private bool CanAnimateTurns => enemyAnimator != null && enemyAnimator.isActiveAndEnabled && enemyAnimator.SupportsTurns;
@@ -136,6 +175,7 @@ public class EnemyController : MonoBehaviour
         RoamState = new RoamState(StateMachine, this);
         ChaseState = new ChaseState(StateMachine, this);
         SearchState = new SearchState(StateMachine, this);
+        InvestigateState = new InvestigateState(StateMachine, this);
         AttackState = new AttackState(StateMachine, this);
         DeadState = new DeadState(StateMachine, this);
         StateMachine.Initialize(RoamState);
@@ -152,6 +192,7 @@ public class EnemyController : MonoBehaviour
             Agent.speed = baseAgentSpeed;
         }
 
+        UpdateSuspicion();
         facingRequested = false;
         if (UpdateDoorNavigation())
             return;
@@ -160,6 +201,74 @@ public class EnemyController : MonoBehaviour
 
         if (!IsDead && CanNavigate && openingDoor == null)
             UpdateNavigationFacing();
+    }
+
+    // Actualiza la sospecha según lo que ve y oye. La usan los estados para pasar
+    // de patrulla a investigar y de investigar a persecución.
+    private void UpdateSuspicion()
+    {
+        if (StateMachine == null || IsDead) return;
+
+        if (IsAlerted)
+        {
+            suspicion = 1f;
+            return;
+        }
+        if (StateMachine.CurrentState == SearchState)
+        {
+            suspicion = Mathf.Max(suspicion, 0.9f);
+            return;
+        }
+
+        if (CanSeePlayer())
+        {
+            if (playerMovement == null && PlayerTransform != null)
+                playerMovement = PlayerTransform.GetComponentInParent<FirstPersonController>();
+
+            float range = detection != null ? Mathf.Max(0.01f, detection.DetectionRange) : 12f;
+            float proximity = 1f - Mathf.Clamp01(DistanceToPlayer() / range);
+            float gainRate = SightSuspicionPerSecond * (0.6f + 0.8f * proximity);
+            if (playerMovement != null && playerMovement.IsSprinting)
+                gainRate *= 1.2f;
+
+            suspicion = Mathf.Min(1f, suspicion + gainRate * Time.deltaTime);
+        }
+        else
+        {
+            suspicion = Mathf.Max(0f, suspicion - SuspicionDecayPerSecond * Time.deltaTime);
+        }
+    }
+
+    private void HandleNoise(Vector3 position, float radius, GameObject source)
+    {
+        if (IsDead || StateMachine == null) return;
+        if (source != null && (source == gameObject || source.GetComponentInParent<EnemyController>() != null))
+            return;
+
+        float effectiveRadius = radius * Mathf.Max(0.01f, HearingSensitivity);
+        float distance = Vector3.Distance(transform.position, position);
+        if (distance > effectiveRadius) return;
+
+        float closeness = 1f - (distance / effectiveRadius);
+        lastNoisePosition = position;
+        lastNoiseTime = Time.time;
+        hasHeardNoise = true;
+        lastNoiseCounter++;
+
+        // Los ruidos generan sospecha hasta un tope; hace falta ver al jugador para pasar a persecución.
+        if (StateMachine.CurrentState == RoamState || StateMachine.CurrentState == InvestigateState)
+        {
+            float cap = Mathf.Min(1f, Mathf.Max(suspicion, MaxNoiseSuspicion));
+            suspicion = Mathf.Min(suspicion + NoiseSuspicionGain * closeness, cap);
+        }
+    }
+
+    // Al volver a patrullar se olvida todo lo anterior.
+    public void ResetAlertState()
+    {
+        suspicion = 0f;
+        hasHeardNoise = false;
+        lastNoiseTime = float.NegativeInfinity;
     }
 
     public void MoveTo(Vector3 destination)
@@ -317,14 +426,21 @@ private void UpdateNavigationFacing()
 
         if (CanAnimateTurns && IsTurning)
         {
-            SetAgentStopped(true);
-            return;
+            // En persecución/ataque no se permite que una animación de giro frene al enemigo.
+            if (IsAlerted)
+                enemyAnimator.CancelTurn();
+            else
+            {
+                SetAgentStopped(true);
+                return;
+            }
         }
 
         if (facingRequested)
         {
             SetAgentStopped(true);
-            Face(facingTarget, facingSmoothing);
+            // Mirar alrededor / encarar al jugador con giro suave, sin animaciones de giro que frenen.
+            Face(facingTarget, facingSmoothing, false);
             return;
         }
 
@@ -338,10 +454,11 @@ private void UpdateNavigationFacing()
         if (CanAnimateTurns && Agent.hasPath && Agent.remainingDistance > Agent.stoppingDistance)
         {
             Vector3 direction = Vector3.ProjectOnPlane(Agent.steeringTarget - transform.position, Vector3.up);
-            // Si ya va corriendo, gira sin detenerse; la animación de giro es solo para arrancar o caminar.
-            bool running = !Agent.isStopped && Agent.velocity.magnitude > WalkSpeed;
+            // Si ya va corriendo o está alerta, gira sin detenerse; la animación de giro es solo para patrullar/buscar.
+            bool running = IsAlerted || (!Agent.isStopped && Agent.velocity.magnitude > WalkSpeed);
+            float smoothing = running ? RotationSpeed * (IsAlerted ? 1.4f : 1f) : 0f;
             if (direction.sqrMagnitude > 0.0025f &&
-                !Face(Quaternion.LookRotation(direction), running ? RotationSpeed : 0f, !running))
+                !Face(Quaternion.LookRotation(direction), smoothing, !running))
                 return;
         }
 
@@ -350,7 +467,7 @@ private void UpdateNavigationFacing()
 
 private bool Face(Quaternion target, float smoothing, bool allowTurnAnimation = true)
     {
-        if (allowTurnAnimation && CanAnimateTurns)
+        if (allowTurnAnimation && !IsAlerted && CanAnimateTurns)
         {
             float angle = Vector3.SignedAngle(transform.forward, target * Vector3.forward, Vector3.up);
             if (Mathf.Abs(angle) >= turnThreshold)
@@ -426,8 +543,15 @@ private bool Face(Quaternion target, float smoothing, bool allowTurnAnimation = 
         Agent.speed = baseAgentSpeed * speedMultiplier;
     }
 
+    private void OnEnable()
+    {
+        NoiseSystem.OnNoise += HandleNoise;
+    }
+
     private void OnDisable()
     {
+        NoiseSystem.OnNoise -= HandleNoise;
+
         if (enemyAnimator != null)
             enemyAnimator.CancelTurn();
 

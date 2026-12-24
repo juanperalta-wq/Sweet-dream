@@ -16,7 +16,7 @@ public class EnemyDoorAdapter : MonoBehaviour, IDoor
     public void Open(Transform opener)
     {
         if (interactable != null)
-            interactable.OpenDoor();
+            interactable.OpenDoor(opener != null ? opener.gameObject : null);
     }
 
     private void OnTriggerEnter(Collider other)

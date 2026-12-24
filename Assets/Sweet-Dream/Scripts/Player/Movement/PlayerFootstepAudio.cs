@@ -14,6 +14,12 @@ public sealed class PlayerFootstepAudio : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("Segundos que tarda en apagarse el paso al soltar el movimiento.")]
     private float releaseFadeTime = 0.025f;
 
+    [Header("Ruido para enemigos")]
+    [SerializeField, Min(0f), Tooltip("Radio (m) en el que se oye un paso caminando.")]
+    private float walkNoiseRadius = 6f;
+    [SerializeField, Min(0f), Tooltip("Radio (m) en el que se oye un paso corriendo.")]
+    private float sprintNoiseRadius = 12f;
+
     private FirstPersonController controller;
     private int lastClipIndex = -1;
 
@@ -52,6 +58,11 @@ public sealed class PlayerFootstepAudio : MonoBehaviour
 
     private void PlayFootstep(float speed)
     {
+        // El ruido se emite siempre que suena un paso, aunque no haya AudioSource disponible.
+        NoiseSystem.EmitNoise(transform.position,
+            controller.IsSprinting ? sprintNoiseRadius : walkNoiseRadius,
+            controller.gameObject);
+
         if (!controller.IsMoving || musicPool == null || !musicPool.isActiveAndEnabled ||
             musicPool.SoundPlayerPrefab == null || footstepClips == null || footstepClips.Length == 0)
             return;

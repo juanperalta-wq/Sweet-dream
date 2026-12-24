@@ -15,7 +15,6 @@ public class AttackState : IState, IDamageDealer
 
     public void Enter()
     {
-        Debug.Log("Entrando en estado de ataque");
 
         enemyController.StopMoving();
 
@@ -60,7 +59,6 @@ public class AttackState : IState, IDamageDealer
 
     private void DealDamage()
     {
-        Debug.Log("Barney ataco al jugador por " + enemyController.AttackDamage + " de dano");
 
         if (PlayerStats.Instance != null)
             PlayerStats.Instance.TakeDamage(enemyController.AttackDamage, enemyController.transform.position);
