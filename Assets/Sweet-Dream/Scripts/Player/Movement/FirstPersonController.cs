@@ -17,6 +17,7 @@ public class FirstPersonController : MonoBehaviour
     private const string Velocidad = "Tabs/Movimiento/Velocidad";
     private const string Inercia = "Tabs/Movimiento/Inercia";
     private const string Fisica = "Tabs/Movimiento/Salto y empuje";
+    private const string Agacharse = "Tabs/Movimiento/Agacharse";
 
     // ── Movimiento ───────────────────────────────────────────────
     [TabGroup(Tabs, "Movimiento", SdfIconType.LightningFill, TextColor = "orange")]
@@ -46,6 +47,27 @@ public class FirstPersonController : MonoBehaviour
     [BoxGroup(Fisica), LabelText("Fuerza de empuje"), LabelWidth(120)]
     [PropertyRange(1f, 10f)]
     [SerializeField] private float pushForce = 4f;
+
+    // ── Agacharse ────────────────────────────────────────────────
+    [BoxGroup(Agacharse), LabelText("Altura agachado"), LabelWidth(130)]
+    [Tooltip("Altura del CharacterController al agacharse.")]
+    [PropertyRange(0.8f, 1.8f), SuffixLabel("m", true)]
+    [SerializeField] private float crouchHeight = 1.2f;
+
+    [BoxGroup(Agacharse), LabelText("Bajada de vista"), LabelWidth(130)]
+    [Tooltip("Cuanto baja la camara (ojos) al estar completamente agachado.")]
+    [PropertyRange(0f, 1.2f), SuffixLabel("m", true)]
+    [SerializeField] private float crouchEyeDrop = 0.5f;
+
+    [BoxGroup(Agacharse), LabelText("Velocidad agachado"), LabelWidth(130)]
+    [Tooltip("Multiplicador de velocidad de caminar mientras esta agachado.")]
+    [PropertyRange(0.1f, 1f), SuffixLabel("x", true)]
+    [SerializeField] private float crouchSpeedMultiplier = 0.5f;
+
+    [BoxGroup(Agacharse), LabelText("Suavidad transicion"), LabelWidth(130)]
+    [Tooltip("Rapidez con la que el cuerpo y la camara pasan de pie a agachado.")]
+    [PropertyRange(1f, 30f)]
+    [SerializeField] private float crouchTransitionSpeed = 8f;
 
     // ── Interacción ──────────────────────────────────────────────
     [TabGroup(Tabs, "Interacción", SdfIconType.HandIndexFill, TextColor = "cyan")]
@@ -98,6 +120,14 @@ public class FirstPersonController : MonoBehaviour
     private bool walkingOnGround;
     private bool isSprinting;
 
+    // Agacharse
+    private bool crouchRequested;
+    private bool isCrouched;
+    private float standingHeight;
+    private float standingCenterY;
+    private Transform cameraTarget;
+    private Vector3 eyesBaseLocalPosition;
+
     /// <summary>Se dispara al cruzar un contacto del ciclo de pasos. El parámetro es la velocidad horizontal actual.</summary>
     public event Action<float> OnFootstep;
     public event Action OnMovementReleased;
@@ -111,6 +141,15 @@ public class FirstPersonController : MonoBehaviour
             ? characterCamera.transform
             : (Camera.main != null ? Camera.main.transform : transform);
 
+        standingHeight = controller.height;
+        standingCenterY = controller.center.y;
+
+        if (characterCamera != null && characterCamera.Target.TrackingTarget != null)
+        {
+            cameraTarget = characterCamera.Target.TrackingTarget;
+            eyesBaseLocalPosition = cameraTarget.localPosition;
+        }
+
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
 
@@ -119,6 +158,7 @@ public class FirstPersonController : MonoBehaviour
     private void OnEnable()
     {
         PlayerInputs.OnSprint += HandleSprint;
+        PlayerInputs.OnCrouchChanged += HandleCrouch;
         PlayerInputs.OnMoveInputChange += HandleMove;
         PlayerInputs.OnJump += HandleJump;
         PlayerInputs.OnInteract += Interact;
@@ -127,10 +167,22 @@ public class FirstPersonController : MonoBehaviour
     private void OnDisable()
     {
         PlayerInputs.OnSprint -= HandleSprint;
+        PlayerInputs.OnCrouchChanged -= HandleCrouch;
         PlayerInputs.OnMoveInputChange -= HandleMove;
         PlayerInputs.OnJump -= HandleJump;
         PlayerInputs.OnInteract -= Interact;
         isSprinting = false;
+        crouchRequested = false;
+        isCrouched = false;
+        if (controller != null && standingHeight > 0f)
+        {
+            controller.height = standingHeight;
+            Vector3 center = controller.center;
+            center.y = standingCenterY;
+            controller.center = center;
+        }
+        if (cameraTarget != null)
+            cameraTarget.localPosition = eyesBaseLocalPosition;
         HandleMove(Vector2.zero);
         walkingOnGround = false;
         localVelocity = Vector2.zero;
@@ -139,10 +191,67 @@ public class FirstPersonController : MonoBehaviour
     private void Update()
     {
         isGrounded = controller.isGrounded;
+        UpdateCrouch();
         Vector3 previousPosition = transform.position;
         Move();
         UpdateFootsteps(transform.position - previousPosition);
     }
+
+    #region Crouch
+    private void HandleCrouch(bool pressed)
+    {
+        if (!pressed) return;
+        crouchRequested = !crouchRequested;
+    }
+
+    private void UpdateCrouch()
+    {
+        if (controller == null || standingHeight <= 0f) return;
+
+        // Si se pide levantarse pero hay algo arriba, se queda agachado hasta que haya espacio.
+        bool shouldCrouch = crouchRequested || !CanStandUp();
+        isCrouched = shouldCrouch;
+
+        float targetHeight = shouldCrouch
+            ? Mathf.Min(crouchHeight, standingHeight - 0.01f)
+            : standingHeight;
+
+        float blend = 1f - Mathf.Exp(-crouchTransitionSpeed * Time.deltaTime);
+        float newHeight = Mathf.Lerp(controller.height, targetHeight, blend);
+        if (Mathf.Abs(newHeight - targetHeight) < 0.001f)
+            newHeight = targetHeight;
+
+        controller.height = newHeight;
+
+        // Los pies quedan fijos: el centro sube/baja la mitad de lo que cambia la altura.
+        Vector3 center = controller.center;
+        center.y = standingCenterY - (standingHeight - newHeight) * 0.5f;
+        controller.center = center;
+
+        if (cameraTarget != null)
+        {
+            float crouchRange = Mathf.Max(0.01f, standingHeight - crouchHeight);
+            float crouchFraction = Mathf.Clamp01((standingHeight - newHeight) / crouchRange);
+            Vector3 local = eyesBaseLocalPosition;
+            local.y = eyesBaseLocalPosition.y - crouchEyeDrop * crouchFraction;
+            cameraTarget.localPosition = local;
+        }
+    }
+
+    private bool CanStandUp()
+    {
+        if (controller == null || controller.height >= standingHeight - 0.01f)
+            return true;
+
+        float radius = controller.radius * 0.95f;
+        Vector3 feet = transform.TransformPoint(controller.center - Vector3.up * (controller.height * 0.5f));
+        Vector3 bottom = feet + Vector3.up * radius;
+        Vector3 top = feet + Vector3.up * (standingHeight - radius);
+        int mask = ~(1 << gameObject.layer);
+
+        return !Physics.CheckCapsule(bottom, top, radius, mask, QueryTriggerInteraction.Ignore);
+    }
+    #endregion
 
     #region Move
     private void HandleMove(Vector2 input)
@@ -213,7 +322,7 @@ public class FirstPersonController : MonoBehaviour
     #region Jump
     private void HandleJump()
     {
-        if (controller == null || !controller.isGrounded) return;
+        if (controller == null || !controller.isGrounded || isCrouched) return;
         verticalVelocity = jumpForce;
     }
     #endregion
@@ -267,11 +376,12 @@ public class FirstPersonController : MonoBehaviour
 
     #region Getters
     public float CurrentSpeed => controller != null ? controller.velocity.magnitude : 0f;
-    public float MoveSpeed => isSprinting ? sprintSpeed : moveSpeed;
+    public float MoveSpeed => (isSprinting && !isCrouched ? sprintSpeed : moveSpeed) * (isCrouched ? crouchSpeedMultiplier : 1f);
     public float JumpForce => jumpForce;
     public float PushForce => pushForce;
     public bool IsGrounded => isGrounded;
-    public bool IsSprinting => isSprinting;
+    public bool IsSprinting => isSprinting && !isCrouched;
+    public bool IsCrouched => isCrouched;
     public Vector2 MoveInput => moveInput;
     public float StepDistance => stepDistance;
     // Cada entero representa un contacto y el ciclo alterna ambos pies.

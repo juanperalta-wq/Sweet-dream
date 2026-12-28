@@ -167,6 +167,10 @@ MonoBehaviour:
   deceleration: 16
   jumpForce: 3.5
   pushForce: 4
+  crouchHeight: 1.2
+  crouchEyeDrop: 0.5
+  crouchSpeedMultiplier: 0.5
+  crouchTransitionSpeed: 8
   Interactable:
     serializedVersion: 2
     m_Bits: 8
@@ -271,6 +275,50 @@ MonoBehaviour:
   releaseFadeTime: 0.025
   walkNoiseRadius: 6
   sprintNoiseRadius: 12
+--- !u!114 &8998071282295815483
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2930035413044032491}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b2b4dded91d9434da5036ae512c1ce6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageVolumeWeight
+  fadeOutSpeed: 4
+  bloodColor: {r: 0.55, g: 0.03, b: 0.04, a: 1}
+  vignetteBaseIntensity: 0.38
+  vignetteMaxIntensity: 0.82
+  vignetteSmoothness: 0.42
+  directionShift: 0.16
+  effectDuration: 1.8
+  heartbeatBpm: 78
+  pulseStrength: 0.28
+  chromaticBase: 0.22
+  chromaticMax: 0.85
+  chromaticDecay: 3.2
+  lensBase: -0.12
+  lensMax: -0.42
+  lensDecay: 5.5
+  grainBase: 0.12
+  grainMax: 0.65
+  grainDecay: 1.3
+  saturationDrop: -55
+  contrastBoost: 14
+  exposureDrop: -0.4
+  stressTint: {r: 1, g: 0.84, b: 0.82, a: 1}
+  persistentVignetteMax: 0.7
+  persistentVignetteCurve: 1.15
+  persistentVignetteSmoothness: 0.52
+  lowHealthBpmMin: 55
+  lowHealthBpmMax: 115
+  lowHealthPulseStrength: 0.2
+  persistentSaturationDrop: -32
+  persistentContrastBoost: 6
+  persistentChromaticMax: 0.18
+  persistentGrainMax: 0.2
 --- !u!1 &3091919166189352652
 GameObject:
   m_ObjectHideFlags: 0
@@ -615,50 +663,6 @@ MonoBehaviour:
         FlashAlpha: 1
         FlashID: 0
         TargetFlash: {fileID: 0}
---- !u!114 &8998071282295815483
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2930035413044032491}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8b2b4dded91d9434da5036ae512c1ce6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DamageVolumeWeight
-  fadeOutSpeed: 4
-  bloodColor: {r: 0.55, g: 0.03, b: 0.04, a: 1}
-  vignetteBaseIntensity: 0.38
-  vignetteMaxIntensity: 0.82
-  vignetteSmoothness: 0.42
-  directionShift: 0.16
-  effectDuration: 1.8
-  heartbeatBpm: 78
-  pulseStrength: 0.28
-  chromaticBase: 0.22
-  chromaticMax: 0.85
-  chromaticDecay: 3.2
-  lensBase: -0.12
-  lensMax: -0.42
-  lensDecay: 5.5
-  grainBase: 0.12
-  grainMax: 0.65
-  grainDecay: 1.3
-  saturationDrop: -55
-  contrastBoost: 14
-  exposureDrop: -0.4
-  stressTint: {r: 1, g: 0.84, b: 0.82, a: 1}
-  persistentVignetteMax: 0.7
-  persistentVignetteCurve: 1.15
-  persistentVignetteSmoothness: 0.52
-  lowHealthBpmMin: 55
-  lowHealthBpmMax: 115
-  lowHealthPulseStrength: 0.2
-  persistentSaturationDrop: -32
-  persistentContrastBoost: 6
-  persistentChromaticMax: 0.18
-  persistentGrainMax: 0.2
 --- !u!1 &4301171697810142809
 GameObject:
   m_ObjectHideFlags: 0

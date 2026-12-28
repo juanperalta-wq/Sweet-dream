@@ -16,6 +16,7 @@ public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
     public static event Action OnInteract;
     public static event Action OnInventory;
     public static event Action<bool> OnSprint;
+    public static event Action<bool> OnCrouchChanged;
     public static event Action<int> OnSlotSelect;
     public static event Action<float> OnSlotScroll;
     public static event Action OnRemoveItem;
@@ -64,7 +65,6 @@ public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
 
     public void OnLook(InputAction.CallbackContext context) { }        // La usa CinemachineInputAxisController
     public void OnAttack(InputAction.CallbackContext context) { }      // Sin uso por ahora
-    public void OnCrouch(InputAction.CallbackContext context) { }      // Sin uso por ahora
     public void OnPrevious(InputAction.CallbackContext context) { }    // Sin uso por ahora
     public void OnNext(InputAction.CallbackContext context) { }        // Sin uso por ahora
     public void OnAim(InputAction.CallbackContext context) { }         // Sin uso por ahora
@@ -105,6 +105,14 @@ public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
             OnSprint?.Invoke(true);
         else if (context.phase == InputActionPhase.Canceled)
             OnSprint?.Invoke(false);
+    }
+
+    void InputSystem_Actions.IPlayerActions.OnCrouch(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Started)
+            OnCrouchChanged?.Invoke(true);
+        else if (context.phase == InputActionPhase.Canceled)
+            OnCrouchChanged?.Invoke(false);
     }
 
     void InputSystem_Actions.IPlayerActions.OnSlotScroll(InputAction.CallbackContext context)

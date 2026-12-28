@@ -25,6 +25,10 @@ public class CinemachineHeadBob : CinemachineExtension
         public float AirTime;
         public float Dip;
         public float DipVelocity;
+        // Suavizado vertical (escalones): ultima Y base filtrada y estado de suelo.
+        public float SmoothedBaseY;
+        public bool HasSmoothedY;
+        public bool WasGrounded;
     }
 
     private const string Tabs = "Tabs";
@@ -102,6 +106,11 @@ public class CinemachineHeadBob : CinemachineExtension
     [PropertyRange(0f, 0.4f)]
     [SerializeField] private float landingDip = 0.14f;
 
+    [BoxGroup(Impacto), LabelText("Suavizado de escalones"), LabelWidth(130)]
+    [Tooltip("Absorbe los saltos verticales al subir escalones (solo eje Y, no afecta X/Z). 0 = desactivado.")]
+    [PropertyRange(0f, 40f), SuffixLabel("1/s", true)]
+    [SerializeField] private float verticalSmoothing = 16f;
+
     // ── Referencias ──────────────────────────────────────────────
     [TabGroup(Tabs, "Referencias", SdfIconType.Link45deg, TextColor = "yellow")]
     [LabelText("Jugador"), LabelWidth(130)]
@@ -149,6 +158,9 @@ public class CinemachineHeadBob : CinemachineExtension
             extra.AirTime = 0f;
             extra.Dip = 0f;
             extra.DipVelocity = 0f;
+            extra.SmoothedBaseY = 0f;
+            extra.HasSmoothedY = false;
+            extra.WasGrounded = false;
             return;
         }
 
@@ -216,6 +228,31 @@ public class CinemachineHeadBob : CinemachineExtension
 
         extra.FovBoost = Mathf.Lerp(extra.FovBoost, sprinting ? sprintFov * intensity : 0f, blend);
         state.Lens.FieldOfView += extra.FovBoost;
+
+        // Suavizado vertical: absorbe los escalones del CharacterController sin tocar X/Z.
+        // Solo actua en suelo; en el aire la camara sigue al objetivo directamente.
+        if (verticalSmoothing > 0.001f)
+        {
+            float rawY = state.GetFinalPosition().y;
+            bool groundedNow = player.IsGrounded;
+            if (groundedNow && extra.WasGrounded && extra.HasSmoothedY)
+            {
+                extra.SmoothedBaseY = Mathf.Lerp(extra.SmoothedBaseY, rawY,
+                    1f - Mathf.Exp(-verticalSmoothing * deltaTime));
+                state.PositionCorrection += Vector3.up * (extra.SmoothedBaseY - rawY);
+            }
+            else
+            {
+                extra.SmoothedBaseY = rawY;
+            }
+            extra.HasSmoothedY = true;
+            extra.WasGrounded = groundedNow;
+        }
+        else
+        {
+            extra.HasSmoothedY = false;
+            extra.WasGrounded = false;
+        }
 
         // Offset en espacio local de la cámara (X derecha, Y arriba).
         Vector3 localOffset = new Vector3(
