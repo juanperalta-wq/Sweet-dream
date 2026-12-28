@@ -1,4 +1,4 @@
-﻿using MoreMountains.Feedbacks;
+using MoreMountains.Feedbacks;
 using MoreMountains.Tools;
 using Sirenix.OdinInspector;
 using System.Collections;
@@ -295,6 +295,14 @@ public class FlashlightSystem : MonoBehaviour
     {
         Battery += amount;
     }
+
+// Encendido/apagado forzado por otros sistemas (p. ej. el cargador)
+    public void SetPower(bool on)
+    {
+        if (on == isOn || (on && battery <= 0f)) return;
+        SetOn(on);
+    }
+
 
     private IEnumerator BatteryDrainRoutine()
     {

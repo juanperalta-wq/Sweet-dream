@@ -29,7 +29,7 @@ public class RoamState : IState
     public void Enter()
     {
         enemyController.ResetAlertState();
-        enemyController.SetAgentSpeed(enemyController.WalkSpeed);
+        enemyController.SetAgentSpeed(enemyController.PatrolSpeed);
 
         if (!hasStartedOnce)
         {
@@ -65,11 +65,13 @@ public class RoamState : IState
             stateMachine.ChangeState(enemyController.ChaseState);
             return;
         }
-        if (enemyController.Suspicion >= enemyController.InvestigateThreshold)
+        if (enemyController.Suspicion >= enemyController.CurrentInvestigateThreshold)
         {
             stateMachine.ChangeState(enemyController.InvestigateState);
             return;
         }
+        enemyController.SetAgentSpeed(enemyController.PatrolSpeed);
+
         if (!enemyController.HasReachedDestination())
             return;
 
@@ -114,6 +116,9 @@ public class RoamState : IState
 
     private void MoveToNextNode()
     {
+        if (enemyController.IsOnAlert && MoveToAlertNode())
+            return;
+
         visitedNodes++;
 
         if (visitedNodes >= targetNodesToVisit)
@@ -152,6 +157,27 @@ public class RoamState : IState
         currentNode = nextNode;
 
         enemyController.MoveTo(currentNode.transform.position);
+    }
+
+    // En alerta ronda los nodos cercanos a donde te perdió.
+    private bool MoveToAlertNode()
+    {
+        var nearby = new System.Collections.Generic.List<ZoneNode>();
+        foreach (PatrolZone zone in enemyController.PatrolZones)
+        foreach (ZoneNode node in zone.Nodes)
+            if (node != currentNode && node != previousNode
+                && Vector3.Distance(node.transform.position, enemyController.AlertPoint) <= enemyController.AlertPatrolRadius
+                && CanReachNode(node))
+                nearby.Add(node);
+
+        if (nearby.Count == 0)
+            return false;
+
+        previousNode = currentNode;
+        currentNode = nearby[Random.Range(0, nearby.Count)];
+        currentZone = currentNode.Zone;
+        enemyController.MoveTo(currentNode.transform.position);
+        return true;
     }
 
     private void ChangeZone()

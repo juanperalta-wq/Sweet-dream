@@ -7,55 +7,94 @@ public class Charger : MonoBehaviour, IInteractable
     [SerializeField] private float chargeTime = 3f;
     [SerializeField] private float rechargeAmount = 100f;
     [SerializeField] private float moveSpeed = 2f;
-    private bool isCharging = false;
     [SerializeField] private PlayerInputs playerInputs;
 
-    public void Interact()
+    [Header("Indicador de carga (opcional)")]
+    [SerializeField] private Light chargeLight;
+    [SerializeField] private float pulseSpeed = 8f;
+
+    private bool isCharging;
+    private bool cancelRequested;
+
+public void Interact()
     {
         if (isCharging) return;
 
-        IInteractable selected = InventoryManager.Instance.GetSelectedItem();
-        if (selected is not ItemPickUp item) return;
+        if (InventoryManager.Instance.GetSelectedItem() is not ItemPickUp item ||
+            !item.TryGetComponent(out FlashlightSystem flashlight)) return;
 
-        FlashlightSystem flashlight = item.GetComponent<FlashlightSystem>();
-        if (flashlight == null) return;
-
-        StartCoroutine(ChargeCorroutine(flashlight, item));
-    }
-    //corrutina para cargar la linterna, deshabilita los inputs del jugador mientras se carga y mueve el objeto a la posición del cargador y luego de vuelta al equipPoint
-    private IEnumerator ChargeCorroutine(FlashlightSystem flashlight, ItemPickUp item)
-    {
-        isCharging = true;
-        playerInputs.enabled = false;
+        // Con la bateria llena no hay nada que cargar
+        if (flashlight.Battery >= flashlight.MaxBattery) return;
 
         Transform equipPoint = InventoryManager.Instance.equipPoint;
-        if (equipPoint == null)
-        {
-            playerInputs.enabled = true;
-            isCharging = false;
-            yield break;
-        }
+        if (equipPoint == null) return;
 
+        StartCoroutine(ChargeRoutine(flashlight, item, equipPoint));
+    }
+
+    // Lleva la linterna al cargador, la recarga y la devuelve al equipPoint
+private IEnumerator ChargeRoutine(FlashlightSystem flashlight, ItemPickUp item, Transform equipPoint)
+    {
+        isCharging = true;
+        cancelRequested = false;
+
+        // Apagada mientras carga: no gasta bateria ni afecta a los enemigos
+        bool wasOn = flashlight.IsOn;
+        flashlight.SetPower(false);
+
+        playerInputs.enabled = false;
         item.transform.SetParent(null);
 
         yield return MoveToTarget(item.transform, pointCharger);
-        yield return new WaitForSeconds(chargeTime);
-        flashlight.Recharge(rechargeAmount);
+
+        // Solo queda activa la accion de interactuar, para poder cancelar
+        var interact = playerInputs.Actions.Player.Interact;
+        interact.performed += CancelCharge;
+        interact.Enable();
+
+        yield return FillBattery(flashlight);
+
+        interact.performed -= CancelCharge;
+        interact.Disable();
+
         yield return MoveToTarget(item.transform, equipPoint);
 
         item.OnEquip(equipPoint);
-
+        flashlight.SetPower(wasOn);
         playerInputs.enabled = true;
         isCharging = false;
     }
-    // corrutina para mover un objeto a la posición de otro objeto, con una velocidad determinada
+
+    // La bateria sube poco a poco; al cancelar se conserva lo cargado
+    private IEnumerator FillBattery(FlashlightSystem flashlight)
+    {
+        float rate = rechargeAmount / Mathf.Max(0.05f, chargeTime);
+        float baseIntensity = chargeLight != null ? chargeLight.intensity : 0f;
+
+        while (!cancelRequested && flashlight.Battery < flashlight.MaxBattery)
+        {
+            flashlight.Recharge(rate * Time.deltaTime);
+
+            if (chargeLight != null)
+                chargeLight.intensity = baseIntensity * Mathf.Lerp(0.3f, 1.5f, Mathf.PingPong(Time.time * pulseSpeed, 1f));
+
+            yield return null;
+        }
+
+        if (chargeLight != null)
+            chargeLight.intensity = baseIntensity;
+    }
+
+    private void CancelCharge(UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        cancelRequested = true;
+    }
+
     private IEnumerator MoveToTarget(Transform obj, Transform target)
     {
-        while (Vector3.Distance(obj.position, target.position) > 0.01f)
+        while (obj.position != target.position || Quaternion.Angle(obj.rotation, target.rotation) > 0.1f)
         {
-            //mueve el objeto hacia el objetivo
             obj.position = Vector3.MoveTowards(obj.position, target.position, moveSpeed * Time.deltaTime);
-            //rota el objeto hacia el objetivo
             obj.rotation = Quaternion.RotateTowards(obj.rotation, target.rotation, moveSpeed * 180f * Time.deltaTime);
             yield return null;
         }

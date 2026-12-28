@@ -60,7 +60,7 @@ public class SearchState : IState
     {
 
         enemyController.SetAgentSpeed(enemyController.WalkSpeed * 1.3f);
-        enemyController.MoveTo(enemyController.LastSeenPosition);
+        enemyController.MoveTo(enemyController.SearchOrigin);
         searchTimer = searchDuration;
         lookStepIndex = 0;
         lookInterval = 1f;
@@ -103,6 +103,7 @@ public class SearchState : IState
         searchTimer -= Time.deltaTime;
         if (searchTimer <= 0f)
         {
+            enemyController.StartAlert();
             stateMachine.ChangeState(enemyController.RoamState);
             return;
         }

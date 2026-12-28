@@ -20,6 +20,7 @@ public class ChaseState : IState
     private Vector3 lastKnownDestination;
     private float nextPathRetry;
     private int lastNoiseCounter;
+    private bool anticipated;
 
     public ChaseState(StateMachine stateMachine, EnemyController enemyController)
     {
@@ -29,6 +30,7 @@ public class ChaseState : IState
 
     public void Enter()
     {
+        anticipated = false;
         enemyController.SetAgentSpeed(enemyController.RunSpeed);
 
         Transform player = enemyController.PlayerTransform;
@@ -60,6 +62,7 @@ public class ChaseState : IState
             // Ve al jugador, resetear timer y actualizar destino
             lostSightTimer = 0f;
 
+            anticipated = false;
             float moved = Vector3.Distance(
                 enemyController.PlayerTransform.position,
                 lastKnownDestination);
@@ -79,6 +82,15 @@ public class ChaseState : IState
             if (enemyController.IsTurning) return;
 
             lostSightTimer += Time.deltaTime;
+
+            // Al perderte, se adelanta hacia donde huías.
+            if (!anticipated && lostSightTimer >= 0.3f && enemyController.RemembersPlayer())
+            {
+                anticipated = true;
+                lastKnownDestination = enemyController.PredictEscapePoint();
+                enemyController.MoveTo(lastKnownDestination);
+                ResetStuckTimer();
+            }
 
             // Si oye un ruido más reciente que la última vez que vio al jugador, va hacia allí.
             if (enemyController.LastNoiseCounter != lastNoiseCounter)
@@ -114,6 +126,7 @@ public class ChaseState : IState
 
     public void Exit()
     {
+        enemyController.SearchOrigin = lastKnownDestination;
         enemyController.StopMoving();
     }
 

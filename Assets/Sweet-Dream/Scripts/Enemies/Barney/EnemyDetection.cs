@@ -19,6 +19,12 @@ public class EnemyDetection : MonoBehaviour
     [BoxGroup("Visión")]
     [SerializeField] private LayerMask obstacleMask = 1;
 
+    [BoxGroup("Visión"), Min(0f), Tooltip("Te percibe a esta distancia aunque estés a su espalda.")]
+    [SerializeField] private float closeSenseRange = 1.5f;
+
+    [BoxGroup("Visión"), Min(1f), Tooltip("Con la linterna encendida te ve desde más lejos.")]
+    [SerializeField] private float flashlightRangeMultiplier = 1.4f;
+
     [BoxGroup("Memoria"), Min(0f)]
     [SerializeField] private float memoryDuration = 5f;
 
@@ -40,6 +46,25 @@ public class EnemyDetection : MonoBehaviour
     private Vector3 directionAnchor;
     private int sampledFrame = -1;
     private bool visible;
+    private FlashlightSystem[] flashlights;
+    private Collider playerBody;
+
+    public bool PlayerFlashlightOn
+    {
+        get
+        {
+            if (flashlights == null)
+                flashlights = FindObjectsByType<FlashlightSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            foreach (var light in flashlights)
+                if (light != null && light.isActiveAndEnabled && light.IsOn)
+                    return true;
+
+            return false;
+        }
+    }
+
+    public float EffectiveRange => PlayerFlashlightOn ? detectionRange * flashlightRangeMultiplier : detectionRange;
 
     private void Awake()
     {
@@ -84,19 +109,37 @@ public class EnemyDetection : MonoBehaviour
             return false;
 
         Vector3 origin = eyePoint != null ? eyePoint.position : transform.position + Vector3.up * 1.6f;
-        Vector3 target = playerTransform.position + Vector3.up * 1f;
-        Vector3 toPlayer = target - origin;
 
-        if (toPlayer.sqrMagnitude > detectionRange * detectionRange)
-            return false;
+        if (playerBody == null)
+            playerBody = playerTransform.GetComponent<CharacterController>();
 
-        Vector3 horizontal = Vector3.ProjectOnPlane(toPlayer, Vector3.up);
-        if (horizontal.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, horizontal) > viewAngle * 0.5f)
-            return false;
+        // Cabeza, torso y piernas: basta con que se vea uno. Sigue la altura real del cuerpo.
+        Vector3 center = playerBody != null ? playerBody.bounds.center : playerTransform.position;
+        float half = playerBody != null ? playerBody.bounds.extents.y : 1f;
 
-        float distance = toPlayer.magnitude;
-        if (distance > 0.001f && Physics.Raycast(origin, toPlayer / distance, out RaycastHit hit,
-                distance, obstacleMask, QueryTriggerInteraction.Ignore))
+        Vector3 toBody = center - origin;
+        Vector3 horizontal = Vector3.ProjectOnPlane(toBody, Vector3.up);
+        bool isClose = horizontal.magnitude <= closeSenseRange && Mathf.Abs(center.y - transform.position.y) < 2.5f;
+
+        if (!isClose)
+        {
+            float range = EffectiveRange;
+            if (toBody.sqrMagnitude > range * range)
+                return false;
+
+            if (horizontal.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, horizontal) > viewAngle * 0.5f)
+                return false;
+        }
+
+        return HasLineOfSight(origin, center + Vector3.up * (half * 0.75f))
+            || HasLineOfSight(origin, center)
+            || HasLineOfSight(origin, center - Vector3.up * (half * 0.6f));
+    }
+
+    private bool HasLineOfSight(Vector3 origin, Vector3 target)
+    {
+        if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleMask, QueryTriggerInteraction.Ignore)
+            && !hit.transform.IsChildOf(playerTransform))
         {
             Debug.DrawLine(origin, hit.point, Color.red);
             return false;

@@ -83,6 +83,67 @@ public class EnemyController : MonoBehaviour
     [Tooltip("Sospecha que añade un ruido perfectamente audible.")]
     public float NoiseSuspicionGain = 0.35f;
 
+    [BoxGroup("Oído y sospecha"), Range(0.1f, 1f)]
+    [Tooltip("Cuánto queda del alcance de un ruido por cada pared en medio.")]
+    public float WallHearingFactor = 0.5f;
+    [BoxGroup("Oído y sospecha"), Min(1f)]
+    [Tooltip("Con la linterna encendida sospecha más rápido.")]
+    public float FlashlightSightMultiplier = 1.5f;
+
+    [BoxGroup("Anticipación y alerta"), Min(0f)]
+    [Tooltip("Metros que se adelanta en la dirección de huida al perderte.")]
+    public float EscapePredictionDistance = 3f;
+    [BoxGroup("Anticipación y alerta"), Min(0f)]
+    [Tooltip("Segundos que sigue en alerta después de rendirse.")]
+    public float AlertDuration = 60f;
+    [BoxGroup("Anticipación y alerta"), Min(0f)]
+    [Tooltip("Radio alrededor de donde te perdió por el que patrulla en alerta.")]
+    public float AlertPatrolRadius = 10f;
+
+    // Punto desde el que empieza a buscar.
+    public Vector3 SearchOrigin { get; set; }
+    public Vector3 AlertPoint { get; private set; }
+    public bool IsOnAlert => Time.time < alertUntil;
+    public float PatrolSpeed => IsOnAlert ? WalkSpeed * 1.15f : WalkSpeed;
+    public float CurrentInvestigateThreshold => IsOnAlert ? InvestigateThreshold * 0.5f : InvestigateThreshold;
+    private float alertUntil;
+
+    public void StartAlert()
+    {
+        AlertPoint = SearchOrigin;
+        alertUntil = Time.time + AlertDuration;
+    }
+
+    // Punto por delante de donde te vio por última vez, sin atravesar paredes del NavMesh.
+    public Vector3 PredictEscapePoint()
+    {
+        Vector3 lastSeen = LastSeenPosition;
+        if (!NavMesh.SamplePosition(lastSeen, out NavMeshHit from, 2f, NavMesh.AllAreas))
+            return lastSeen;
+
+        Vector3 ahead = from.position + LastSeenDirection * EscapePredictionDistance;
+        return NavMesh.Raycast(from.position, ahead, out NavMeshHit edge, NavMesh.AllAreas) ? edge.position : ahead;
+    }
+
+    private int CountWallsBetween(Vector3 from, GameObject source)
+    {
+        Vector3 ear = EyePoint != null ? EyePoint.position : transform.position + Vector3.up * 1.6f;
+        Vector3 direction = ear - from;
+        int mask = detection != null ? detection.ObstacleMask.value : LayerMask.GetMask("Default");
+        int walls = 0;
+
+        foreach (RaycastHit hit in Physics.RaycastAll(from, direction.normalized, direction.magnitude, mask, QueryTriggerInteraction.Ignore))
+        {
+            Transform t = hit.transform;
+            if (t.IsChildOf(transform)) continue;
+            if (source != null && t.IsChildOf(source.transform)) continue;
+            if (PlayerTransform != null && t.IsChildOf(PlayerTransform)) continue;
+            walls++;
+        }
+
+        return walls;
+    }
+
     public StateMachine StateMachine;
     public RoamState RoamState;
     public ChaseState ChaseState;
@@ -225,11 +286,13 @@ public class EnemyController : MonoBehaviour
             if (playerMovement == null && PlayerTransform != null)
                 playerMovement = PlayerTransform.GetComponentInParent<FirstPersonController>();
 
-            float range = detection != null ? Mathf.Max(0.01f, detection.DetectionRange) : 12f;
+            float range = detection != null ? Mathf.Max(0.01f, detection.EffectiveRange) : 12f;
             float proximity = 1f - Mathf.Clamp01(DistanceToPlayer() / range);
             float gainRate = SightSuspicionPerSecond * (0.6f + 0.8f * proximity);
             if (playerMovement != null && playerMovement.IsSprinting)
                 gainRate *= 1.2f;
+            if (detection != null && detection.PlayerFlashlightOn)
+                gainRate *= FlashlightSightMultiplier;
 
             suspicion = Mathf.Min(1f, suspicion + gainRate * Time.deltaTime);
         }
@@ -245,8 +308,12 @@ public class EnemyController : MonoBehaviour
         if (source != null && (source == gameObject || source.GetComponentInParent<EnemyController>() != null))
             return;
 
-        float effectiveRadius = radius * Mathf.Max(0.01f, HearingSensitivity);
+        float effectiveRadius = radius * Mathf.Max(0.01f, HearingSensitivity) * (IsOnAlert ? 1.4f : 1f);
         float distance = Vector3.Distance(transform.position, position);
+        if (distance > effectiveRadius) return;
+
+        // Las paredes amortiguan el ruido.
+        effectiveRadius *= Mathf.Pow(WallHearingFactor, CountWallsBetween(position, source));
         if (distance > effectiveRadius) return;
 
         float closeness = 1f - (distance / effectiveRadius);
