@@ -9,7 +9,17 @@ public class ZoneCharger : MonoBehaviour
     private bool playerInside;
     private bool isOpen;
 
-    private void OnTriggerEnter(Collider other)
+    private bool isStoring;
+
+    // La boca solo está abierta con el jugador cerca y sin nada guardado
+    private bool WantsOpen => playerInside && !isStoring;
+
+    public bool IsMoving => isOpen != WantsOpen || BaseCharger.HasFeedbackStillPlaying();
+
+    public void SetStoring(bool storing) => isStoring = storing;
+
+    
+private void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player"))
             playerInside = true;
@@ -21,19 +31,20 @@ public class ZoneCharger : MonoBehaviour
             playerInside = false;
     }
 
-    private void Update()
+private void Update()
     {
-        if (playerInside == isOpen ||
+        if (WantsOpen == isOpen ||
             BaseCharger.HasFeedbackStillPlaying())
             return;
 
-        isOpen = playerInside;
+        isOpen = WantsOpen;
 
         if (isOpen)
             BaseCharger.PlayFeedbacksTopToBottom();
         else
             BaseCharger.PlayFeedbacksBottomToTop();
 
-        Light_Charger.enabled = isOpen;
+        // La luz sigue encendida al guardar, para que se vea el pulso de carga
+        Light_Charger.enabled = playerInside;
     }
 }

@@ -64,7 +64,15 @@ public class ItemPickUp : MonoBehaviour, IInteractable
         if (objectDescription != null) objectDescription.Agarrar();
     }
 
-    public void ApplyEquipPose()
+    // Pose en el mundo que tendrá el objeto al volver a la mano
+    public (Vector3 position, Quaternion rotation) GetEquipPose(Transform equipPoint)
+    {
+        Transform mount = equipPointOverride != null ? equipPointOverride : equipPoint;
+        return (mount.TransformPoint(equipPosition), mount.rotation * Quaternion.Euler(equipRotation));
+    }
+
+    
+public void ApplyEquipPose()
     {
         if (!isEquipped) return;
 

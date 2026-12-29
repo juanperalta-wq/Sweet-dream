@@ -235,7 +235,7 @@ public class PostProcessingController : MonoBehaviour
     public void SetFilmGrainEnabled(bool enabledGrain)
     {
         grainEnabled = enabledGrain;
-        if (filmGrain != null) filmGrain.active = grainEnabled;
+        if (filmGrain != null) filmGrain.active = enabledGrain;
     }
 
     private void LateUpdate()

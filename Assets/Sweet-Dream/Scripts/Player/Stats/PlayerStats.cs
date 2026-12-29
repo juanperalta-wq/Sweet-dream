@@ -14,8 +14,28 @@ public class PlayerStats : MonoBehaviour, IDamageable
     [PropertyRange(0f, 100f)]
     [SerializeField] private float sanity = 100f;
 
-    [TabGroup("Stats"), LabelWidth(120)]
+    [TabGroup("Stats"), LabelWidth(150)]
+    [Tooltip("Cordura que se pierde por segundo mientras el jugador esta en la oscuridad.")]
+    [PropertyRange(0f, 20f), SuffixLabel("/s", true)]
     [SerializeField] private float drainAmount = 1f;
+
+    [TabGroup("Stats"), LabelWidth(150)]
+    [Tooltip("Cordura que se recupera por segundo mientras el jugador esta en una zona iluminada.")]
+    [PropertyRange(0f, 20f), SuffixLabel("/s", true)]
+    [SerializeField] private float sanityRegenAmount = 2f;
+
+    [TabGroup("Stats"), LabelWidth(150)]
+    [Tooltip("Intensidad minima que debe tener una luz de escena para contar como iluminacion.")]
+    [PropertyRange(0f, 1f)]
+    [SerializeField] private float minLightIntensity = 0.05f;
+
+    [TabGroup("Stats"), LabelWidth(150)]
+    [Tooltip("Capas que bloquean la luz (paredes, puertas, etc.). Si se deja vacio se usan Walls y Door.")]
+    [SerializeField] private LayerMask lightOcclusionMask;
+
+    [TabGroup("Stats"), LabelWidth(150)]
+    [Tooltip("Si la linterna del jugador tambien cuenta como luz. Por defecto no: solo cuentan las luces de la escena.")]
+    [SerializeField] private bool countFlashlightAsLight;
 
     [TabGroup("Stats")]
     [SerializeField] private float maxHealth = 30f;
@@ -52,9 +72,20 @@ public class PlayerStats : MonoBehaviour, IDamageable
     // Lo usan la reacción de cámara y cualquier otro sistema de feedback de daño.
     public event System.Action<float, Vector3> OnDamaged;
 
-    private Coroutine drainCoroutine;
+    [TabGroup("Stats"), ShowInInspector, ReadOnly, LabelText("En luz"), HideInEditorMode]
+    public bool IsInLight { get; private set; }
+
+    [TabGroup("Stats"), ShowInInspector, ReadOnly, LabelText("Cambio cordura"), SuffixLabel("/s", true), HideInEditorMode]
+    private float SanityRatePerSecond => IsInLight ? sanityRegenAmount : (drainPauses == 0 ? -drainAmount : 0f);
+
     public MMProgressBar TargetProgressBar;
 
+    private const float LightCheckInterval = 0.1f;
+    private const float LightRefreshInterval = 2f;
+
+    private Light[] sceneLights;
+    private float lightCheckTimer;
+    private float lightRefreshTimer;
     private float baseHeadBobIntensity = 1f;
 
     private float currentHealth;
@@ -78,6 +109,8 @@ public class PlayerStats : MonoBehaviour, IDamageable
         }
         Instance = this;
         currentHealth = maxHealth;
+        if (lightOcclusionMask.value == 0)
+            lightOcclusionMask = LayerMask.GetMask("Walls", "Door");
     }
 
     private void Start()
@@ -92,12 +125,14 @@ public class PlayerStats : MonoBehaviour, IDamageable
         if (damageVolume != null)
             damageVolume.SetDamageLevel(1f - HealthNormalized);
 
+        RefreshLights();
+        IsInLight = CheckIsInLight();
         UpdateSanityEffects(0f, true);
-        drainCoroutine = StartCoroutine(SanityDrainRoutine());
     }
 
     private void Update()
     {
+        UpdateSanity(Time.deltaTime);
         UpdateSanityEffects(Time.deltaTime);
 
         if (isDead || currentHealth >= maxHealth) return;
@@ -113,8 +148,6 @@ public class PlayerStats : MonoBehaviour, IDamageable
     // Aseguramos que la instancia se limpie al destruirse el objeto
     private void OnDestroy()
     {
-        if (drainCoroutine != null)
-            StopCoroutine(drainCoroutine);
         if (Instance == this)
             Instance = null;
     }
@@ -232,14 +265,70 @@ public class PlayerStats : MonoBehaviour, IDamageable
         SceneManager.LoadScene("UI_Derrota");
     }
 
-    private IEnumerator SanityDrainRoutine()
+    // Cordura: baja en oscuridad, sube en luz.
+    private void UpdateSanity(float deltaTime)
     {
-        while (true)
+        if (isDead || deltaTime <= 0f) return;
+
+        lightRefreshTimer -= deltaTime;
+        if (sceneLights == null || lightRefreshTimer <= 0f)
         {
-            yield return new WaitForSeconds(1f);
-            if (drainPauses == 0)
-                Sanity -= drainAmount;
+            RefreshLights();
+            lightRefreshTimer = LightRefreshInterval;
         }
+
+        lightCheckTimer -= deltaTime;
+        if (lightCheckTimer <= 0f)
+        {
+            lightCheckTimer = LightCheckInterval;
+            IsInLight = CheckIsInLight();
+        }
+
+        if (IsInLight)
+            Sanity += sanityRegenAmount * deltaTime;
+        else if (drainPauses == 0)
+            Sanity -= drainAmount * deltaTime;
+    }
+
+    private void RefreshLights()
+    {
+        sceneLights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+    }
+
+    private bool CheckIsInLight()
+    {
+        if (sceneLights == null || sceneLights.Length == 0) return false;
+
+        Vector3 origin = GetViewTransform().position;
+
+        for (int i = 0; i < sceneLights.Length; i++)
+        {
+            Light light = sceneLights[i];
+            if (light == null || !light.enabled || !light.gameObject.activeInHierarchy) continue;
+            if (light.type == LightType.Directional) continue;
+            if (light.intensity < minLightIntensity) continue;
+            if (!countFlashlightAsLight && light.transform.IsChildOf(transform)) continue;
+
+            Vector3 toOrigin = origin - light.transform.position;
+            if (toOrigin.sqrMagnitude > light.range * light.range) continue;
+
+            if (light.type == LightType.Spot &&
+                Vector3.Angle(light.transform.forward, toOrigin) > light.spotAngle * 0.5f)
+                continue;
+
+            // Paredes/puertas bloquean la luz; la propia lampara no.
+            if (Physics.Linecast(origin, light.transform.position, out RaycastHit hit,
+                    lightOcclusionMask, QueryTriggerInteraction.Ignore))
+            {
+                Transform hitT = hit.transform;
+                if (!hitT.IsChildOf(light.transform) && !light.transform.IsChildOf(hitT))
+                    continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     public float Sanity
@@ -247,8 +336,11 @@ public class PlayerStats : MonoBehaviour, IDamageable
         get => sanity;
         set
         {
+            float clamped = Mathf.Clamp(value, 0f, 100f);
+            if (Mathf.Approximately(clamped, sanity)) return;
+
             float previous = sanity;
-            sanity = Mathf.Clamp(value, 0, 100);
+            sanity = clamped;
             TargetProgressBar?.UpdateBar(sanity, 0f, 100f);
 
             if ((previous > 50f && sanity <= 50f) || (previous > 25f && sanity <= 25f))

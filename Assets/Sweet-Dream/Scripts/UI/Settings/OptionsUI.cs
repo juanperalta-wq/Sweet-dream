@@ -62,7 +62,11 @@ public class OptionsUI : MonoBehaviour
         if (screenMode) { root.style.display = DisplayStyle.Flex; root.AddToClassList("screen"); tab = Tab.Idle; Build(); }
     }
 
-    private void Update()
+    // El AudioMixer ignora SetFloat durante Awake/OnEnable, así que se re-aplica aquí.
+    private void Start() => ApplyAllVolumes();
+
+    
+private void Update()
     {
         if (prefsDirty && Time.unscaledTime >= saveAfter) SavePending();
         if (root == null || menu == null) return;

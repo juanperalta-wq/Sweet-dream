@@ -111,7 +111,50 @@ public class PlayerAnimator : MonoBehaviour
         anim.gameObject.SetActive(false);
     }
 
-    private (int equip, int holster) GetEquipmentStates(ItemPickUp item)
+    private bool atCharger;
+
+    private int chargerState;
+    private float chargerProgress;
+
+    internal bool CanPlayCharger(bool place)
+    {
+        int state = Animator.StringToHash(place ? "Base Layer.Colocar_Linterna" : "Base Layer.Recoger_Linterna");
+        return isActiveAndEnabled && anim.isActiveAndEnabled && anim.HasState(0, state);
+    }
+
+    internal float ChargerProgress
+    {
+        get
+        {
+            var state = anim.GetCurrentAnimatorStateInfo(0);
+            if (state.fullPathHash != chargerState)
+                state = anim.GetNextAnimatorStateInfo(0);
+            if (state.fullPathHash == chargerState)
+                chargerProgress = Mathf.Clamp01(state.normalizedTime);
+            else if (chargerProgress > 0f)
+                chargerProgress = 1f;
+            return chargerProgress;
+        }
+    }
+
+    internal void PlayCharger(bool place)
+    {
+        chargerState = Animator.StringToHash(place ? "Base Layer.Colocar_Linterna" : "Base Layer.Recoger_Linterna");
+        atCharger = true;
+        chargerProgress = 0f;
+        anim.CrossFadeInFixedTime(chargerState, HolsterBlendDuration, 0, 0f);
+    }
+
+    internal void EndCharger()
+    {
+        if (!atCharger) return;
+
+        atCharger = false;
+        anim.CrossFadeInFixedTime("Base Layer.Caminar_Linterna", 0.15f, 0);
+    }
+
+
+private (int equip, int holster) GetEquipmentStates(ItemPickUp item)
     {
         if (item == null)
             return default;
@@ -156,7 +199,7 @@ public class PlayerAnimator : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!UpdateViewModel())
+        if (atCharger || !UpdateViewModel())
             return;
 
         if (holsteringItem != null)

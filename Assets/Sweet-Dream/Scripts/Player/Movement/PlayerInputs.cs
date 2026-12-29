@@ -13,6 +13,7 @@ public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
     public static event Action OnJump;
     public static event Action OnFlashlight;
     public static event Action OnTakePhoto;
+    public static event Action OnNightVisionToggle;
     public static event Action OnInteract;
     public static event Action OnInventory;
     public static event Action<bool> OnSprint;
@@ -91,6 +92,12 @@ public class PlayerInputs : MonoBehaviour, InputSystem_Actions.IPlayerActions
     {
         if (context.phase == InputActionPhase.Performed)
             OnTakePhoto?.Invoke();
+    }
+
+    public void OnNightVision(InputAction.CallbackContext context)
+    {
+        if (context.phase == InputActionPhase.Performed)
+            OnNightVisionToggle?.Invoke();
     }
 
     void InputSystem_Actions.IPlayerActions.OnInventory(InputAction.CallbackContext context)
