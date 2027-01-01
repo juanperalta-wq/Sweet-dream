@@ -1,8 +1,13 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class GameOverUI : MonoBehaviour
 {
+    private const string DefaultLevel = "SweetDream_Greybox";
+
+    // Nivel en el que murió el jugador; "Reintentar" vuelve a él.
+    public static string LastLevel;
+
     private void Start()
     {
         // Mostrar el cursor al entrar a la escena de derrota
@@ -14,10 +19,11 @@ public class GameOverUI : MonoBehaviour
     public void Retry()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene("Sweet-Dream"); // Cambia "Gameplay" por el nombre de tu escena 2
+        bool valid = !string.IsNullOrEmpty(LastLevel) && Application.CanStreamedLevelBeLoaded(LastLevel);
+        SceneManager.LoadScene(valid ? LastLevel : DefaultLevel);
     }
 
-    // Regresa al men� principal
+    // Regresa al menú principal
     public void MainMenu()
     {
         Time.timeScale = 1f;

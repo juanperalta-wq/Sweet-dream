@@ -1,4 +1,4 @@
-using MoreMountains.Feedbacks;
+﻿using MoreMountains.Feedbacks;
 using MoreMountains.Tools;
 using Sirenix.OdinInspector;
 using System.Collections;
@@ -262,6 +262,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
             gameOverFeedback.PlayFeedbacks();
             yield return new WaitForSecondsRealtime(gameOverFeedback.TotalDuration);
         }
+        GameOverUI.LastLevel = SceneManager.GetActiveScene().name;
         SceneManager.LoadScene("UI_Derrota");
     }
 

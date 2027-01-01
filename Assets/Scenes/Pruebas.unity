@@ -598,6 +598,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1422405654486693678, guid: fef05bf74f86b2744aa35ee26da1e786, type: 3}
+      propertyPath: m_Name
+      value: Socket_Light
+      objectReference: {fileID: 0}
     - target: {fileID: 8310025607210797463, guid: fef05bf74f86b2744aa35ee26da1e786, type: 3}
       propertyPath: m_Name
       value: Main Camera

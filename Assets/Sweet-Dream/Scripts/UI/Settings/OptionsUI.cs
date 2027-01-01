@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -56,7 +56,8 @@ public class OptionsUI : MonoBehaviour
     private void OnEnable()
     {
         root = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>("options");
-        BuildResolutions();
+if (mainMixer != null) PauseMenu.SharedMixer = mainMixer;
+                BuildResolutions();
         wasOpen = false;
         root.style.display = DisplayStyle.None; ApplyAllVolumes(); StartCoroutine(InitLanguage());
         if (screenMode) { root.style.display = DisplayStyle.Flex; root.AddToClassList("screen"); tab = Tab.Idle; Build(); }
@@ -381,7 +382,6 @@ private void Update()
         SliderRow(body, "ic-sun", L("Sensibilidad", "Sensitivity", "Sensibilité"), 0.5f, 5f, PlayerPrefs.GetFloat("MouseSensitivity", 1.5f), v => ApplySensitivity(v), v => "x" + v.ToString("F1"));
         Check(body, "V-Sync", GetFlag("Opt_VSync", true) , v => { SetFlag("Opt_VSync", v); QualitySettings.vSyncCount = v ? 1 : 0; });
         Check(body, L("Mostrar HUD", "Show HUD", "Afficher le HUD"), GetFlag("Opt_HUD", true), v => SetFlag("Opt_HUD", v));
-        Check(body, L("Subtítulos", "Subtitles", "Sous-titres"), GetFlag("Opt_Subs", true), v => SetFlag("Opt_Subs", v));
         Check(body, L("Efecto de grano (Film Grain)", "Film grain effect", "Effet de grain"), GetFlag("Opt_Grain", true), v => { SetFlag("Opt_Grain", v); ApplyGrain(); });
     }
 

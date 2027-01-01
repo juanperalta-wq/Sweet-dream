@@ -27,9 +27,16 @@ public class HUDController : MonoBehaviour
     private CircularDoubleLinkedList<IInteractable> inventory;
     private int selected = -1;
 
+    private VisualElement hud;
+    private bool hudVisible = true;
+
     private void OnEnable()
     {
         var root = GetComponent<UIDocument>().rootVisualElement;
+        hud = root.Q("hud");
+        hudVisible = true;
+        if (!TryGetComponent(out PauseMenu _)) gameObject.AddComponent<PauseMenu>();
+        if (!TryGetComponent(out HUDEffects _)) gameObject.AddComponent<HUDEffects>();
         sanityBar = CreateBar(root.Q("sanity"));
         batteryBar = CreateBar(root.Q("battery"));
         itemName = root.Q<Label>("item-name");
@@ -56,8 +63,21 @@ public class HUDController : MonoBehaviour
         CameraSystem.OnPhotoTaken -= HandlePhoto;
     }
 
+    // Opción "Mostrar HUD". El destello de la foto se mantiene siempre.
+    private void ApplyVisibility()
+    {
+        bool visible = PlayerPrefs.GetInt("Opt_HUD", 1) == 1;
+        if (visible == hudVisible || hud == null) return;
+
+        hudVisible = visible;
+        foreach (var child in hud.Children())
+            if (child != flash) child.style.visibility = visible ? Visibility.Visible : Visibility.Hidden;
+    }
+
     private void Update()
     {
+        ApplyVisibility();
+
         if (PlayerStats.Instance != null)
             UpdateBar(sanityBar, PlayerStats.Instance.Sanity / 100f);
 
@@ -161,7 +181,7 @@ public class HUDController : MonoBehaviour
 
             slots[i].EnableInClassList("slot--filled", data != null);
             slots[i].EnableInClassList("slot--selected", i == selected);
-            if (i == selected && data != null) selectedName = data.ItemName;
+            if (i == selected && data != null) selectedName = HUDEffects.DisplayName(data.ItemName);
         }
 
         itemName.text = selectedName;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Sirenix.OdinInspector;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -361,16 +361,17 @@ public class FirstPersonController : MonoBehaviour
     #endregion
 
     #region Interact
-    public void Interact()
+    public void Interact() => GetLookTarget()?.Interact();
+
+    // Lo que el jugador está mirando a distancia de interacción. Lo usa también el aviso del HUD.
+    public IInteractable GetLookTarget()
     {
-        if (cameraTransform == null) return;
+        if (cameraTransform == null) return null;
 
         Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
-        if (!Physics.Raycast(ray, out RaycastHit hit, distancia, Interactable)) return;
+        if (!Physics.Raycast(ray, out RaycastHit hit, distancia, Interactable)) return null;
 
-        IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-        if (interactable != null)
-            interactable.Interact();
+        return hit.collider.GetComponentInParent<IInteractable>();
     }
     #endregion
 
