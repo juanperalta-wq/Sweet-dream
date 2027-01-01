@@ -1,5 +1,6 @@
 using System.Collections;
 using Unity.Cinemachine;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class Charger : MonoBehaviour, IInteractable
@@ -12,7 +13,7 @@ public class Charger : MonoBehaviour, IInteractable
     [Header("Indicador de carga (opcional)")]
     [SerializeField] private Light chargeLight;
     [SerializeField] private float pulseSpeed = 8f;
-
+    [SerializeField] private ZoneCharger ZoneCharger;
     private bool isCharging;
     private bool cancelRequested;
 
@@ -26,6 +27,9 @@ public class Charger : MonoBehaviour, IInteractable
     [SerializeField] private Vector3 handPoint = new Vector3(0.031f, -0.198f, 0.665f);
     [SerializeField] private float leanRoll = 4f;
     [SerializeField] private float zoomIn = 0f;
+    [Tooltip("Fuerza de los golpes y balanceos de cámara. 0 los desactiva")]
+    [SerializeField, Range(0f, 2f)] private float cameraEffects = 1f;
+    private ChargerCameraFx fx;
 
     private ZoneCharger mouth;
     private PlayerAnimator arms;
@@ -44,18 +48,32 @@ public class Charger : MonoBehaviour, IInteractable
     {
         if (isCharging) return;
 
+        // Validar que la boca esté completamente abierta.
+        if (mouth == null || !mouth.CanInteract) return;
+
         var inventory = InventoryManager.Instance;
-        if (inventory.GetSelectedItem() is not ItemPickUp item || inventory.EquippedItem != item ||
-            !item.TryGetComponent(out FlashlightSystem flashlight) || flashlight.Battery >= flashlight.MaxBattery)
+
+        if (inventory.GetSelectedItem() is not ItemPickUp item ||
+            inventory.EquippedItem != item ||
+            !item.TryGetComponent(out FlashlightSystem flashlight) ||
+            flashlight.Battery >= flashlight.MaxBattery)
             return;
 
         arms = inventory.EquipmentAnimator;
-        if (arms == null || !arms.CanPlayCharger(true) || !arms.CanPlayCharger(false)) return;
+
+        if (arms == null ||
+            !arms.CanPlayCharger(true) ||
+            !arms.CanPlayCharger(false))
+            return;
+
         Transform equipPoint = inventory.equipPoint;
-        if (equipPoint == null || pointCharger == null) return;
+
+        if (equipPoint == null || pointCharger == null)
+            return;
 
         StartCoroutine(ChargeRoutine(flashlight, item, equipPoint));
     }
+
 
     private IEnumerator ChargeRoutine(FlashlightSystem flashlight, ItemPickUp item, Transform equipPoint)
     {
@@ -92,6 +110,10 @@ public class Charger : MonoBehaviour, IInteractable
             vcam = panTilt.GetComponent<CinemachineCamera>();
             look = panTilt.GetComponent<CinemachineInputAxisController>();
             if (look != null) look.enabled = false;
+
+            fx = panTilt.GetComponent<ChargerCameraFx>();
+            if (fx == null) fx = panTilt.gameObject.AddComponent<ChargerCameraFx>();
+            fx.Intensity = cameraEffects;
 
             pan = panTilt.PanAxis.Value;
             tilt = panTilt.TiltAxis.Value;
@@ -141,6 +163,8 @@ public class Charger : MonoBehaviour, IInteractable
         heldItem = item;
         yield return Reach(true);
         if (mouth != null) mouth.SetStoring(true);
+        // La boca tarda 0.4 s en cerrarse: el respingo llega con el mordisco
+        if (fx != null) fx.Kick(new Vector3(1.6f, 0f, -1f), new Vector3(0f, -0.008f, -0.02f), 0.4f);
 
         while (arms.ChargerProgress < 1f) yield return null;
 
@@ -149,7 +173,9 @@ public class Charger : MonoBehaviour, IInteractable
         interact.performed += CancelCharge;
         interact.Enable();
 
+        if (fx != null) fx.Breathing = true;
         yield return FillBattery(flashlight);
+        if (fx != null) fx.Breathing = false;
 
         interact.performed -= CancelCharge;
         interact.Disable();
@@ -157,6 +183,7 @@ public class Charger : MonoBehaviour, IInteractable
         // Primero termina de cerrarse y luego se abre para devolver la linterna
         yield return WaitForMouth();
         if (mouth != null) mouth.SetStoring(false);
+        if (fx != null) fx.Kick(new Vector3(-1f, 0f, 0.6f), new Vector3(0f, 0f, -0.012f), 0.15f);
         yield return WaitForMouth();
 
         yield return Reach(false);
@@ -199,14 +226,25 @@ public class Charger : MonoBehaviour, IInteractable
         root.SetLocalPositionAndRotation(restPose.position, restPose.rotation);
         float phase = arms.ChargerProgress;
         float contact = placing ? releasePhase : grabPhase;
+
+        // La cámara acompaña al brazo: avanza con la mano y vuelve al retirarse
+        if (fx != null)
+            fx.Lean = !transferred ? Vector3.forward * (0.05f * Mathf.SmoothStep(0f, 1f, phase / contact)) : Vector3.zero;
         float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(contact - 0.21f, contact, phase));
         if (weight <= 0f) return;
 
         var hand = heldItem.GetEquipPose(grip);
         if (!transferred)
         {
-            // El eje largo de la linterna ya es horizontal en la pose de entrega.
-            twist = placing ? Quaternion.identity : heldItem.transform.rotation * Quaternion.Inverse(hand.rotation);
+            if (placing)
+            {
+                // Nivela el eje largo (X) con el cargador, girando lo menos posible
+                Vector3 axis = hand.rotation * Vector3.right;
+                Vector3 level = pointCharger.right;
+                if (Vector3.Dot(axis, level) < 0f) level = -level;
+                twist = Quaternion.FromToRotation(axis, level);
+            }
+            else twist = heldItem.transform.rotation * Quaternion.Inverse(hand.rotation);
             correction = pointCharger.position - hand.position;
         }
         else
@@ -222,6 +260,12 @@ public class Charger : MonoBehaviour, IInteractable
         transferred = true;
         if (placing) heldItem.transform.SetParent(pointCharger, true);
         else heldItem.OnEquip(grip);
+
+        if (fx == null) return;
+        fx.Lean = Vector3.zero;
+        // Golpe hacia delante al encajarla; tirón hacia atrás al sacarla
+        if (placing) fx.Kick(new Vector3(2.2f, 0f, 0.8f), new Vector3(0f, -0.01f, 0.02f));
+        else fx.Kick(new Vector3(-1.8f, 0f, -0.8f), new Vector3(0f, 0.005f, -0.035f));
     }
 
     private IEnumerator MoveBody(Transform body, Vector3 target, Quaternion facing)

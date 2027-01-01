@@ -207,6 +207,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
   sanity: 100
   drainAmount: 0.5
+  sanityRegenAmount: 2
+  minLightIntensity: 0.05
+  lightOcclusionMask:
+    serializedVersion: 2
+    m_Bits: 0
+  countFlashlightAsLight: 0
   maxHealth: 30
   healthRegenPerSecond: 2
   regenDelay: 4

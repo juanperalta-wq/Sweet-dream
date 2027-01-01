@@ -269,7 +269,31 @@ public class SearchState : IState
             }
         }
 
+        // Con pocos nodos el radio puede quedar vacío: usa cualquier nodo alcanzable.
+        if (result.Count == 0)
+        {
+            AddDistantNodes(result);
+
+            // Ya los revisó todos: empieza otra ronda.
+            if (result.Count == 0 && recentlySearched.Count > 0)
+            {
+                recentlySearched.Clear();
+                AddDistantNodes(result);
+            }
+        }
+
         return result;
+    }
+
+    // Nodos sin revisar, excluyendo aquel en el que ya está parado.
+    private void AddDistantNodes(List<ZoneNode> result)
+    {
+        foreach (PatrolZone zone in enemyController.PatrolZones)
+        foreach (ZoneNode node in zone.Nodes)
+            if (!recentlySearched.ContainsKey(node)
+                && Vector3.Distance(enemyController.transform.position, node.transform.position) > 1f
+                && CanReachNode(node))
+                result.Add(node);
     }
 
     private ZoneNode PickWeightedNode(List<ZoneNode> sortedCandidates)

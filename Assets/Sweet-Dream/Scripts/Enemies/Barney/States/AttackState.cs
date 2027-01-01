@@ -5,7 +5,11 @@ public class AttackState : IState, IDamageDealer
     private StateMachine stateMachine;
     private EnemyController enemyController;
 
-    private float cooldownTimer;
+    // No se reinicia al salir del estado: entrar y salir del alcance no evita el golpe.
+    private float nextAttackTime;
+    private float swingTime;
+    private bool swinging;
+    private bool hitDone;
 
     public AttackState(StateMachine stateMachine, EnemyController enemyController)
     {
@@ -17,23 +21,25 @@ public class AttackState : IState, IDamageDealer
     {
 
         enemyController.StopMoving();
-
-        // Empezar con cooldown completo: el primer ataque requiere que el enemigo "se prepare" antes de golpear
-        cooldownTimer = enemyController.AttackCooldown;
+        swinging = false;
     }
 
     public void Update()
     {
-        float distanceToPlayer = enemyController.DistanceToPlayer();
+        // Un golpe ya lanzado se completa aunque el jugador se aleje.
+        if (swinging)
+        {
+            UpdateSwing();
+            return;
+        }
 
         // Si el jugador se aleja, volvemos a perseguir
-        if (distanceToPlayer > enemyController.AttackRange)
+        if (enemyController.DistanceToPlayer() > enemyController.AttackRange)
         {
             stateMachine.ChangeState(enemyController.ChaseState);
             return;
         }
-        if (enemyController.PlayerTransform != null)
-            enemyController.RotateTowards(enemyController.PlayerTransform.position);
+        FacePlayer();
 
         // El giro debe terminar y el jugador estar al alcance antes de atacar.
         if (!enemyController.IsFacingPlayer(15f)) return;
@@ -43,17 +49,54 @@ public class AttackState : IState, IDamageDealer
             return;
         }
 
-        cooldownTimer -= Time.deltaTime;
+        // Al alcanzarte, primero intenta el agarre con screamer
+        if (enemyController.Screamer != null && enemyController.Screamer.TryGrab()) return;
 
-        if (cooldownTimer <= 0f)
+        if (Time.time < nextAttackTime) return;
+
+        swinging = true;
+        hitDone = false;
+        swingTime = 0f;
+        nextAttackTime = Time.time + enemyController.AttackCooldown;
+        enemyController.StartAttackAnimation();
+    }
+
+    private void UpdateSwing()
+    {
+        swingTime += Time.deltaTime;
+
+        // Solo corrige la orientación mientras prepara el golpe.
+        if (!hitDone)
         {
-            DealDamage();
-            cooldownTimer = enemyController.AttackCooldown;
+            FacePlayer();
+
+            if (swingTime >= enemyController.AttackHitTime)
+            {
+                hitDone = true;
+                float reach = enemyController.AttackRange + enemyController.AttackReachMargin;
+                if (enemyController.DistanceToPlayer() <= reach &&
+                    enemyController.IsFacingPlayer(60f) && enemyController.CanSeePlayer())
+                    DealDamage();
+            }
         }
+
+        if (swingTime >= enemyController.AttackDuration)
+        {
+            swinging = false;
+            enemyController.EndAttackAnimation();
+        }
+    }
+
+    private void FacePlayer()
+    {
+        if (enemyController.PlayerTransform != null)
+            enemyController.RotateTowards(enemyController.PlayerTransform.position);
     }
 
     public void Exit()
     {
+        swinging = false;
+        enemyController.EndAttackAnimation();
         enemyController.StopMoving();
     }
 

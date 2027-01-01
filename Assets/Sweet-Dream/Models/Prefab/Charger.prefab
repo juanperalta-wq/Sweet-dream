@@ -82,10 +82,17 @@ MonoBehaviour:
   pointCharger: {fileID: 923818423949969294}
   chargeTime: 3
   rechargeAmount: 100
-  moveSpeed: 2
   playerInputs: {fileID: 0}
   chargeLight: {fileID: 3742271202460499390}
   pulseSpeed: 8
+  ZoneCharger: {fileID: 7474084001557727971}
+  releasePhase: 0.40816328
+  grabPhase: 0.47727272
+  leanTime: 0.45
+  handPoint: {x: 0.031, y: -0.198, z: 0.665}
+  leanRoll: 4
+  zoomIn: 0
+  cameraEffects: 1.3
 --- !u!65 &7434462087038323806
 BoxCollider:
   m_ObjectHideFlags: 0

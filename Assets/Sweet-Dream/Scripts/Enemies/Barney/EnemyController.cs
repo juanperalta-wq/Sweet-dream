@@ -30,6 +30,15 @@ public class EnemyController : MonoBehaviour
     public float AttackCooldown = 1.5f;
     [BoxGroup("Combat"), MinValue(1)]
     public float AttackDamage = 10f;
+    [BoxGroup("Combat"), Min(0f)]
+    [Tooltip("Segundo de la animación de ataque en el que golpea.")]
+    public float AttackHitTime = 0.43f;
+    [BoxGroup("Combat"), Min(0.1f)]
+    [Tooltip("Duración de la animación de ataque.")]
+    public float AttackDuration = 1f;
+    [BoxGroup("Combat"), Min(0f)]
+    [Tooltip("Margen extra sobre AttackRange para que el golpe todavía conecte.")]
+    public float AttackReachMargin = 0.3f;
 
     [BoxGroup("Movement")]
     public float WalkSpeed = 2f;
@@ -155,11 +164,22 @@ public class EnemyController : MonoBehaviour
     [HideInInspector] public IDoor NearbyDoor;
 
     public EnemyDetection Detection => detection;
+    public BarneyScreamer Screamer { get; private set; }
     public Transform PlayerTransform => detection != null ? detection.PlayerTransform : legacyPlayer;
     public Transform EyePoint => detection != null ? detection.EyePoint : legacyEyePoint;
     public Vector3 LastSeenPosition => detection != null ? detection.LastSeenPosition : Vector3.zero;
     public Vector3 LastSeenDirection => detection != null ? detection.LastSeenDirection : Vector3.zero;
     public float LastTimeSeenPlayer => detection != null ? detection.LastTimeSeenPlayer : 0f;
+    public void StartAttackAnimation()
+    {
+        if (enemyAnimator != null) enemyAnimator.StartAttack();
+    }
+
+    public void EndAttackAnimation()
+    {
+        if (enemyAnimator != null) enemyAnimator.EndAttack();
+    }
+
     public bool IsDead => StateMachine != null && StateMachine.CurrentState == DeadState;
     public bool IsTurning => enemyAnimator != null && enemyAnimator.IsTurning;
 
@@ -209,6 +229,7 @@ public class EnemyController : MonoBehaviour
     {
         Agent = GetComponent<NavMeshAgent>();
         enemyAnimator = GetComponentInChildren<EnemyAnimator>();
+        Screamer = GetComponent<BarneyScreamer>();
 
         if (detection == null)
             detection = GetComponent<EnemyDetection>();
@@ -506,8 +527,8 @@ private void UpdateNavigationFacing()
         if (facingRequested)
         {
             SetAgentStopped(true);
-            // Mirar alrededor / encarar al jugador con giro suave, sin animaciones de giro que frenen.
-            Face(facingTarget, facingSmoothing, false);
+            // Al mirar alrededor (buscar/investigar) usa la animación de giro; en ataque Face la omite.
+            Face(facingTarget, facingSmoothing);
             return;
         }
 

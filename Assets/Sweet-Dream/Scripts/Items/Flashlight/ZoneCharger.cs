@@ -1,3 +1,4 @@
+
 using MoreMountains.Feedbacks;
 using UnityEngine;
 
@@ -8,18 +9,17 @@ public class ZoneCharger : MonoBehaviour
 
     private bool playerInside;
     private bool isOpen;
-
     private bool isStoring;
 
-    // La boca solo está abierta con el jugador cerca y sin nada guardado
     private bool WantsOpen => playerInside && !isStoring;
 
     public bool IsMoving => isOpen != WantsOpen || BaseCharger.HasFeedbackStillPlaying();
 
+    public bool CanInteract => isOpen && WantsOpen && !IsMoving;
+
     public void SetStoring(bool storing) => isStoring = storing;
 
-    
-private void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player"))
             playerInside = true;
@@ -31,7 +31,7 @@ private void OnTriggerEnter(Collider other)
             playerInside = false;
     }
 
-private void Update()
+    private void Update()
     {
         if (WantsOpen == isOpen ||
             BaseCharger.HasFeedbackStillPlaying())
@@ -44,7 +44,6 @@ private void Update()
         else
             BaseCharger.PlayFeedbacksBottomToTop();
 
-        // La luz sigue encendida al guardar, para que se vea el pulso de carga
         Light_Charger.enabled = playerInside;
     }
 }

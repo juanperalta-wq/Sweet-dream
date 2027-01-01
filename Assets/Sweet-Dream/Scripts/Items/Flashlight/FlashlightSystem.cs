@@ -122,16 +122,6 @@ public class FlashlightSystem : MonoBehaviour
     private bool IsEquipped => pickUp != null && pickUp.IsEquipped;
 
     [TabGroup("Estado")]
-    [InfoBox("Las estadísticas y acciones de prueba solo están disponibles en Play Mode.", InfoMessageType.Info)]
-    [Button("Alternar linterna", ButtonSizes.Medium)]
-    [DisableInEditorMode]
-    [GUIColor(0.35f, 0.75f, 1f, 1f)]
-    private void InspectorToggle()
-    {
-        ToggleFlashlight();
-    }
-
-    [TabGroup("Estado")]
     [Button("Recargar al máximo", ButtonSizes.Medium)]
     [DisableInEditorMode]
     [GUIColor(0.35f, 0.85f, 0.45f, 1f)]
@@ -160,12 +150,12 @@ public class FlashlightSystem : MonoBehaviour
 
     // ───────────────────────────── Runtime ─────────────────────────────
 
-    private float battery = 100f;
-    private float baseIntensity = 10f;
+    private float battery;
+    private float baseIntensity;
     private bool isOn;
     private ItemPickUp pickUp;
     private Coroutine batteryCoroutine;
-    private Coroutine flickerCoroutine;
+    private float nextFlicker;
 
     private void Awake()
     {
@@ -181,7 +171,7 @@ public class FlashlightSystem : MonoBehaviour
                 if (!flashlight.transform.IsChildOf(transform))
                     flashlight.transform.SetParent(transform, true);
 
-                flashlight.enabled = isOn;
+                flashlight.enabled = false;
             }
         }
         if (obstacleLayer.value == 0) obstacleLayer = LayerMask.GetMask("Walls", "Door");
@@ -202,93 +192,77 @@ public class FlashlightSystem : MonoBehaviour
         detectRadius = Mathf.Max(0f, detectRadius);
     }
 
-    public void OnEnable()
+    private void OnEnable()
     {
         PlayerInputs.OnFlashlight += ToggleFlashlight;
-
-        if (!isOn) return;
-
-        // Una linterna encendida que se suelta no sigue gastando bateria en el suelo
-        if (pickUp != null && !pickUp.IsEquipped)
-        {
-            SetOn(false);
-            return;
-        }
-
-        // Al volver a equiparla se reanudan drenaje y parpadeo
-        if (batteryCoroutine == null)
-            batteryCoroutine = StartCoroutine(BatteryDrainRoutine());
-        UpdateFlickerRoutine();
+        if (isOn)
+            SetOn(pickUp == null || pickUp.IsEquipped);
     }
 
     private void OnDisable()
     {
         PlayerInputs.OnFlashlight -= ToggleFlashlight;
-
-        // Unity detiene las corrutinas al desactivar, pero las referencias hay que limpiarlas
-        batteryCoroutine = null;
-        flickerCoroutine = null;
-
-        if (flashlight != null)
-            flashlight.intensity = baseIntensity;
+        StopDrain();
+        ResetIntensity();
     }
 
     private void Update()
     {
-        if (isOn)
+        if (!isOn) return;
+
+        if (flashlight != null && battery <= lowBatteryThreshold && Time.time >= nextFlicker)
+            Flicker();
+
+        if (playerCamera != null)
             DetectEnemy();
     }
 
+    [TabGroup("Estado")]
+    [Button("Alternar linterna", ButtonSizes.Medium)]
+    [DisableInEditorMode]
+    [GUIColor(0.35f, 0.75f, 1f, 1f)]
     private void ToggleFlashlight()
     {
-        // Solo responde si esta en la mano, no tirada en el suelo
-        if (pickUp != null && !pickUp.IsEquipped) return;
-        if (battery <= 0 && !isOn) return;
+        if (pickUp != null && !IsEquipped) return;
+        if (!isOn && battery <= 0f) return;
 
         SetOn(!isOn);
-        toggleFeedback?.PlayFeedbacks();   // se dispara para ambos casos
+        toggleFeedback?.PlayFeedbacks();
     }
 
-    private void SetOn(bool on)
+    private void SetOn(bool on, bool playFeedback = false)
     {
         isOn = on;
         if (flashlight != null)
             flashlight.enabled = on;
 
-        if (on)
+        if (on && isActiveAndEnabled)
         {
-            if (batteryCoroutine == null)
+            if (batteryCoroutine == null && drainBattery > 0f)
                 batteryCoroutine = StartCoroutine(BatteryDrainRoutine());
-        }
-        else if (batteryCoroutine != null)
-        {
-            StopCoroutine(batteryCoroutine);
-            batteryCoroutine = null;
-        }
-
-        UpdateFlickerRoutine();
-    }
-
-    private void UpdateFlickerRoutine()
-    {
-        bool shouldFlicker = isOn && battery <= lowBatteryThreshold;
-
-        if (shouldFlicker)
-        {
-            if (flickerCoroutine == null)
-                flickerCoroutine = StartCoroutine(FlickerCoroutine());
         }
         else
         {
-            if (flickerCoroutine != null)
-            {
-                StopCoroutine(flickerCoroutine);
-                flickerCoroutine = null;
-            }
-
-            if (flashlight != null)
-                flashlight.intensity = baseIntensity;
+            StopDrain();
+            ResetIntensity();
         }
+
+        if (playFeedback)
+            toggleFeedback?.PlayFeedbacks();
+    }
+
+    private void StopDrain()
+    {
+        if (batteryCoroutine == null) return;
+        StopCoroutine(batteryCoroutine);
+        batteryCoroutine = null;
+    }
+
+    private void ResetIntensity()
+    {
+        nextFlicker = 0f;
+        if (flashlight != null)
+            flashlight.intensity = baseIntensity;
     }
 
     public void Recharge(float amount)
@@ -296,13 +270,12 @@ public class FlashlightSystem : MonoBehaviour
         Battery += amount;
     }
 
-// Encendido/apagado forzado por otros sistemas (p. ej. el cargador)
+    // Encendido/apagado forzado por otros sistemas (p. ej. el cargador)
     public void SetPower(bool on)
     {
         if (on == isOn || (on && battery <= 0f)) return;
         SetOn(on);
     }
-
 
     private IEnumerator BatteryDrainRoutine()
     {
@@ -314,33 +287,21 @@ public class FlashlightSystem : MonoBehaviour
         }
     }
 
-    // Solo existe mientras la linterna esta encendida con poca bateria
-    private IEnumerator FlickerCoroutine()
+    // Se programa el siguiente cambio sin crear esperas nuevas en cada parpadeo.
+    private void Flicker()
     {
-        var shortWait = new WaitForSeconds(0.05f);
-
-        while (isOn)
+        if (Random.value < 0.3f)
         {
-            if (Random.value < 0.3f)
-            {
-                // apagon breve
-                flashlight.intensity = 0f;
-                yield return shortWait;
-
-                // a veces doble apagon
-                if (Random.value < 0.3f)
-                    yield return shortWait;
-            }
-            else
-            {
-                // intensidad variable, no solo on/off
-                flashlight.intensity = Random.Range(0.5f, baseIntensity);
-                yield return new WaitForSeconds(Random.Range(0.08f, 0.25f));
-            }
+            flashlight.intensity = 0f;
+            nextFlicker = Time.time + (Random.value < 0.3f ? 0.1f : 0.05f);
+        }
+        else
+        {
+            flashlight.intensity = Random.Range(0.5f, baseIntensity);
+            nextFlicker = Time.time + Random.Range(0.08f, 0.25f);
         }
     }
 
-    // Barney vive en EnemyController. La luz no atraviesa paredes.
     private void DetectEnemy()
     {
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
@@ -358,15 +319,17 @@ public class FlashlightSystem : MonoBehaviour
         get => battery;
         set
         {
+            float previous = battery;
             battery = Mathf.Clamp(value, 0f, maxBattery);
+            if (battery == previous) return;
 
             UpdateBatteryBar();
-            UpdateFlickerRoutine();
+            if (previous <= lowBatteryThreshold && battery > lowBatteryThreshold)
+                ResetIntensity();
 
-            if (battery <= 0 && isOn)
+            if (battery <= 0f && isOn)
             {
-                SetOn(false);
-                toggleFeedback?.PlayFeedbacks();
+                SetOn(false, playFeedback: true);
             }
         }
     }

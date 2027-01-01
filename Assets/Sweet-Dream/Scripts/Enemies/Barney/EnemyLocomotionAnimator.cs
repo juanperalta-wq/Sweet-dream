@@ -36,6 +36,9 @@ public abstract class EnemyLocomotionAnimator : MonoBehaviour
 
     public bool SupportsTurns => supportsTurns && anim != null && anim.isInitialized;
     public bool IsTurning { get; private set; }
+    public bool IsAttacking { get; private set; }
+
+    private static readonly int AttackTrigger = Animator.StringToHash("Attack");
 
     protected virtual void Awake()
     {
@@ -56,7 +59,7 @@ public abstract class EnemyLocomotionAnimator : MonoBehaviour
 
     public void Animations()
     {
-        if (!ActorActive || anim == null || !anim.isInitialized || IsTurning)
+        if (!ActorActive || anim == null || !anim.isInitialized || IsTurning || IsAttacking)
             return;
 
         if (ActorSpeed < 0.1f)
@@ -138,6 +141,27 @@ public abstract class EnemyLocomotionAnimator : MonoBehaviour
         SetAnimation("Idle", IdleHash);
     }
 
+    public void StartAttack()
+    {
+        if (anim == null || !anim.isInitialized) return;
+
+        CancelTurn();
+        ResetLocomotionTriggers();
+        IsAttacking = true;
+        currentAnim = null;
+        anim.SetTrigger(AttackTrigger);
+    }
+
+    public void EndAttack()
+    {
+        if (!IsAttacking) return;
+
+        IsAttacking = false;
+        currentAnim = null;
+        if (anim != null && anim.isInitialized)
+            anim.ResetTrigger(AttackTrigger);
+    }
+
     public void CancelTurn()
     {
         if (!IsTurning) return;
@@ -157,9 +181,12 @@ public abstract class EnemyLocomotionAnimator : MonoBehaviour
         CancelTurn();
     }
 
+    // Tras una animación externa, vuelve a lanzar el trigger de locomoción que toque
+    public void Resync() => currentAnim = null;
+
     public void SetAnimation(string state, int hash)
     {
-        if (currentAnim == state || anim == null || IsTurning) return;
+        if (currentAnim == state || anim == null || IsTurning || IsAttacking) return;
 
         currentAnim = state;
         ResetLocomotionTriggers();

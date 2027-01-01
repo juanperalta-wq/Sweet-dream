@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4521049202820453432}
+  - component: {fileID: 7423216727072922882}
   m_Layer: 0
   m_Name: Lampara_Techo
   m_TagString: Untagged
@@ -32,6 +33,32 @@ Transform:
   - {fileID: 7753199585203921550}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7423216727072922882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 44330149822207017}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd907f48fe0fca643b972b9fc753b6bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CeilingLampEffect
+  swingPivot: {fileID: 7753199585203921550}
+  lampLight: {fileID: 3524384340745815127}
+  swingAngleX: 2.5
+  swingAngleZ: 3.5
+  swaySpeed: 0.35
+  gustSpeed: 0.12
+  gustStrength: 1.8
+  minDelay: 5
+  maxDelay: 14
+  minFailDuration: 0.15
+  maxFailDuration: 1.2
+  minFlickerInterval: 0.03
+  maxFlickerInterval: 0.15
+  maxDimFactor: 0.35
 --- !u!1 &5165652704786379587
 GameObject:
   m_ObjectHideFlags: 0
@@ -59,7 +86,7 @@ Transform:
   m_GameObject: {fileID: 5165652704786379587}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: -0, z: -0, w: 0}
-  m_LocalPosition: {x: -0.0069999993, y: -0.002999276, z: -0.3120003}
+  m_LocalPosition: {x: -0.0069999993, y: -0.003, z: -0.311}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
